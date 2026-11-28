@@ -86,6 +86,7 @@ Category shortcut keys: `catKeys()` gives the sidebar categories, in sidebar ord
 - Section labels are grid items too and must be spanned. `getBoundingClientRect` excludes margins, so the label gets +8px in JS instead of a CSS margin.
 - Re-run `layout()` after anything that changes a card's size.
 - `layout(els)` takes a subset (the cards a batch just added); without it, it does every `.grid > *`.
+- The free flow puts the next card wherever the placement cursor finds room, often two columns from the one before. With the Category sort (`sortBy === 'cat'`) `layout()` deals cards across the columns in turn instead: card k of a section gets `grid-column: k % cols + 1` and the grid gets `.rr` (`grid-auto-flow: row dense`), so each stacks under the card above it in its column and neighbours in the sort sit in neighbouring columns. The column count is read from the computed `grid-template-columns`; a batch re-deals its whole section; other sorts clear the inline column, since cached cards are reused.
 
 **Rendering cost** (measured on the real 1,600-note data, phone-speed CPU: a search keystroke went from 1.5 s to under 0.1 s).
 - The board is built in batches (`fillBoard`, `BATCH` = 24). `render()` adds the first batch and `#boardMore`, a marker below the board, pulls in the next ones through an IntersectionObserver (1500px margin) and `pumpBoard()`, a frame at a time. Never render every card again.

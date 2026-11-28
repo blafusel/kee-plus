@@ -6,6 +6,13 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-11-28
 
+- **Category sort keeps neighbours together.** The masonry grid places
+  each card wherever there is room, so two cards next to each other in
+  the sort often landed two columns apart. With the Category sort the
+  cards are now dealt across the columns in turn (1st in column 1, 2nd
+  in column 2, …), each under the card above it in its column. Other
+  sorts keep the free flow. Revert: the `rr` part of `layout()` and the
+  `.grid.rr` rule.
 - **"Pinned" chip in the search bar.** In the Pinned view the search box
   shows a "Pinned" chip (pin icon) like a category's, and a search there
   finds only pinned notes (archived included); × or Backspace in an

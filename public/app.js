@@ -1619,15 +1619,31 @@ function colorTag(n) {
 
 // Masonry on CSS grid: rows are 4px tall and each card spans enough rows
 // for its height. One read pass, then one write pass, keeps it to two layouts.
+// With the Category sort the cards are dealt across the columns in turn
+// (1st in column 1, 2nd in column 2, …, then column 1 again), each stacked
+// under the card above it (`.grid.rr`: dense flow), so neighbours in the
+// sort sit in neighbouring columns. The free masonry flow would put the next
+// card wherever the cursor finds room, often two columns away.
 function layout(els) {
   const kids = els || board.querySelectorAll('.grid > *');
   if (!kids.length || !board.firstChild) return;
-  const gap = parseFloat(getComputedStyle(board.firstChild).columnGap) || 16;
+  const cs = getComputedStyle(board.firstChild);
+  const gap = parseFloat(cs.columnGap) || 16;
+  const rr = sortBy === 'cat';
+  const cols = rr ? Math.max(1, cs.gridTemplateColumns.split(' ').length) : 0;
   const heights = Array.from(kids, el => el.getBoundingClientRect().height);
   kids.forEach((el, i) => {
     const extra = el.classList.contains('card') ? gap : 8;
     el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((heights[i] + extra) / 4));
   });
+  // Columns go by each card's place in its own section, so a batch (els)
+  // re-deals its whole grid; writes only, no layout reads.
+  const grids = new Set(Array.from(kids, el => el.parentElement));
+  for (const g of grids) {
+    g.classList.toggle('rr', rr);
+    let k = 0;
+    for (const el of g.children) if (el.classList.contains('card')) el.style.gridColumn = rr ? String(k++ % cols + 1) : '';
+  }
 }
 
 let lastWidth = 0;
