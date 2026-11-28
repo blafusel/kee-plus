@@ -146,6 +146,8 @@ kbd { font: 600 11px/1 var(--font); padding: 2px 5px; border: 1px solid var(--bo
 }
 .search-chip #searchChipText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-chip .nav-dot { flex: none; width: 16px; height: 16px; }
+.search-chip .nav-dot > .ic { width: 16px; height: 16px; }
+html:not(.cat-icons-on) .search-chip .nav-dot.is-pin { background: none; transform: none; } /* the pin, not a dot */
 .search-chip-x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); }
 .search-chip-x:hover { background: var(--hover); color: var(--text); }
 .search-chip-x .ic { width: 16px; height: 16px; }

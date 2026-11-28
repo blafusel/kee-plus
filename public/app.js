@@ -1339,9 +1339,10 @@ function render() {
   for (const n of notes.values()) {
     if (n.deleted || n.id === hideId || isSettings(n)) continue;
     if (n.trashed) trashCount++;
-    // In a category view, search only that category (archived included, as
-    // in the global search); elsewhere search every note outside Trash.
-    if (q) { if (n.trashed || !matches(n, q) || (cat && !inCat(n))) continue; }
+    // In a category view, search only that category, in Pinned only pinned
+    // notes (archived included, as in the global search); elsewhere search
+    // every note outside Trash.
+    if (q) { if (n.trashed || !matches(n, q) || (cat && !inCat(n)) || (view === 'pinned' && !n.pinned)) continue; }
     else if (view === 'notes') { if (n.archived || n.trashed) continue; }
     else if (view === 'pinned') { if (!n.pinned || n.archived || n.trashed) continue; } // every category, and none
     else if (cat) { if (n.archived || n.trashed || !inCat(n)) continue; }
@@ -1401,7 +1402,8 @@ function render() {
     }
     if (none.length) sections.push(['No category', pinFirst(none), '']);
   }
-  const resultLabel = q && list.length ? `${list.length} result${list.length > 1 ? 's' : ''}${cat ? ' in ' + catLabel(cat) : ''}` : null;
+  const where = cat ? catLabel(cat) : view === 'pinned' ? 'Pinned' : '';
+  const resultLabel = q && list.length ? `${list.length} result${list.length > 1 ? 's' : ''}${where ? ' in ' + where : ''}` : null;
   if (groupByCat) {
     if (resultLabel) sections.unshift([resultLabel, []]); // a label with no cards above the groups
   } else if (!q && (view === 'notes' || cat)) {
@@ -1422,7 +1424,7 @@ function render() {
   fillBoard(want);
 
   emptyEl.hidden = list.length > 0;
-  $('p', emptyEl).textContent = q ? (cat ? `No matching notes in "${catLabel(cat)}"` : 'No matching notes')
+  $('p', emptyEl).textContent = q ? (where ? `No matching notes in "${where}"` : 'No matching notes')
     : cat ? `Notes in "${catLabel(cat)}" appear here`
     : { notes: 'Notes you add appear here', pinned: 'Pinned notes from every category appear here', settings: '', archive: 'Your archived notes appear here', trash: 'No notes in Trash' }[view];
 
@@ -1739,7 +1741,22 @@ const SORTS = {
   editedAsc: { label: 'Last edited, oldest first', cmp: (a, b) => editedAt(a) - editedAt(b) },
   title: { label: 'Title, A–Z', cmp: byLabel(1) },
   titleDesc: { label: 'Title, Z–A', cmp: byLabel(-1) },
+  cat: { label: 'Category', cmp: (a, b) => catRank(a) - catRank(b) || b.createdAt - a.createdAt },
 };
+// "Category" sort: a flat list in the Settings category order (subs after
+// their main), notes without a category last, newest first inside each.
+// Its key is 'cat' because a stored 'category' (the old sort) still turns
+// into grouping below. The rank table follows the settings record.
+let catRankKey = null, catRankMap = new Map();
+function catRank(n) {
+  const s = notes.get(SETTINGS_ID), key = s ? s.updatedAt : 0;
+  if (key !== catRankKey) {
+    catRankKey = key;
+    catRankMap = new Map(orderedCats().map((c, i) => [c.term.toLowerCase(), i]));
+  }
+  const r = n.theme ? catRankMap.get(n.theme.term.toLowerCase()) : undefined;
+  return r === undefined ? 1e9 : r;
+}
 // Grouping by category is a separate toggle (default on) that combines with
 // any sort: one section per category in Settings order, sorted inside.
 // Before it, "Category" was a sort of its own; a stored 'category' becomes
@@ -3361,18 +3378,23 @@ search.addEventListener('keydown', e => {
 // a category view still searches only its own notes.
 const searchChip = $('#searchChip');
 let catChip = readLS(K.catChip, true) !== false;
+// The chip names where a search looks: a category, or Pinned.
 function updateSearchChip(cat) {
-  const show = catChip && cat !== null;
+  const pinned = cat === null && view === 'pinned';
+  const show = catChip && (cat !== null || pinned);
   if (show) {
-    const label = catLabel(cat);
-    if ($('#searchChipText').textContent !== label) {
+    const key = pinned ? '\npinned' : 'cat:' + cat, label = pinned ? 'Pinned' : catLabel(cat);
+    if (searchChip.dataset.key !== key || $('#searchChipText').textContent !== label) {
+      searchChip.dataset.key = key;
       $('#searchChipText').textContent = label;
-      catMark($('#searchChipDot'), cat);
+      $('#searchChipDot').classList.toggle('is-pin', pinned);
+      if (pinned) { catMark($('#searchChipDot'), null); $('#searchChipDot').append(icon('pin')); }
+      else catMark($('#searchChipDot'), cat);
     }
     searchChip.title = 'Searching in ' + label;
   }
   searchChip.hidden = !show;
-  search.placeholder = show ? 'Search in this category' : 'Search';
+  search.placeholder = show ? (pinned ? 'Search pinned notes' : 'Search in this category') : 'Search';
 }
 function leaveSearchCat() {
   setView('notes');

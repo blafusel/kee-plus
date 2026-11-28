@@ -6,6 +6,19 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-11-28
 
+- **"Pinned" chip in the search bar.** In the Pinned view the search box
+  shows a "Pinned" chip (pin icon) like a category's, and a search there
+  finds only pinned notes (archived included); × or Backspace in an
+  empty box widens it to every note. Before, a search in Pinned searched
+  everything. Revert: the `pinned` branch in `updateSearchChip()` and
+  `view === 'pinned' && !n.pinned` in `render()`.
+- **"Category" sort.** The sort menu has a flat Category sort: notes in
+  the Settings category order (subs after their main), notes without a
+  category last, newest first inside each; it works without "Group by
+  category" and keeps card tags. Key `cat`, since a stored `category`
+  (the old sort) still becomes grouping. Revert: the `cat` entry in
+  `SORTS` and `catRank()`; a stored `cat` then falls back to Date
+  created.
 - **"Take a note…" in Pinned.** The Pinned view had no composer. It now
   has one, and a note started there (composer, Ctrl/⌘+Enter, phone
   modal, `openNew()`) starts pinned, so it stays in the view once it
