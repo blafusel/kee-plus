@@ -1136,8 +1136,9 @@ function applyUserColors(preview) {
   if (userColorStyle.textContent !== css) userColorStyle.textContent = css;
 }
 applyUserColors();
-// What a new note starts with in the current view: a category's theme.
-function draftLook() { return { theme: draftTheme(), color: 'default' }; }
+// What a new note starts with in the current view: a category's theme, and
+// pinned in Pinned, so it stays in the view once it closes.
+function draftLook() { return { theme: draftTheme(), color: 'default', pinned: view === 'pinned' }; }
 function draftTheme() {
   const term = viewCat();
   return term ? { term, seed: newThemeSeed() } : null;
@@ -1427,7 +1428,7 @@ function render() {
 
   $('#viewTitle').textContent = cat !== null ? catLabel(cat) : { notes: 'Kee+', pinned: 'Pinned', settings: 'Kee+', archive: 'Archive', trash: 'Trash' }[view];
   for (const b of document.querySelectorAll('#sidebar [data-view]')) b.classList.toggle('active', b.dataset.view === view);
-  composer.root.hidden = !(view === 'notes' || cat) || !!q;
+  composer.root.hidden = !(view === 'notes' || view === 'pinned' || cat) || !!q;
   $('#trashBar').hidden = view !== 'trash' || !!q || trashCount === 0;
   updateSelBar();
   sortBtn.hidden = zoomBtn.hidden = false;
@@ -1650,7 +1651,8 @@ function setView(v, fromPop) {
     writeLS(K.navOpen, [...navOpen]);
   }
   selected.clear();
-  // An untouched draft follows the view: themed in a category, plain in Notes.
+  // An untouched draft follows the view: themed in a category, pinned in
+  // Pinned, plain in Notes.
   if (!composer.id) { Object.assign(composer.d, draftLook()); composer.chrome(); }
   document.body.classList.remove('side-open');
   $('#scrim').hidden = true;
@@ -2192,7 +2194,7 @@ function openModal(id) {
 // Called straight from a tap handler so iOS opens the keyboard.
 function openNew(kind) {
   if (query) clearSearch();
-  if (view !== 'notes' && !viewCat()) setView('notes');
+  if (view !== 'notes' && view !== 'pinned' && !viewCat()) setView('notes');
   if (!mqPhone.matches) {
     if (composer.id) composer.close();
     composer.start(kind);
@@ -2296,8 +2298,36 @@ palAdd.addEventListener('submit', e => {
   closePalette();
   pick({ theme: { term, seed: newThemeSeed() } });
 });
+// "Find category" above the list filters it by name, like the sidebar's:
+// a main shows if it or a sub matches (all its subs when it matches itself,
+// else only the matching ones); "None" hides while filtering. Enter picks the
+// first match, ↓ moves into the list, Esc clears the field (then closes).
+const palFind = h('input', { type: 'search', placeholder: 'Find category', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': 'Find a category' });
+const palFindBox = h('label', { class: 'nav-find pal-find' }, icon('search'), palFind);
+function filterPalette() {
+  const q = palFind.value.trim().toLowerCase();
+  const hit = term => catLabel(term).toLowerCase().includes(q) || nameOf(term).toLowerCase().includes(q);
+  palThemes.classList.toggle('filtering', !!q);
+  for (const el of palThemes.children) {
+    if (el.matches('[data-none]')) { el.hidden = !!q; continue; }
+    if (!el.matches('.pal-group')) { el.hidden = !!q && !hit(el.dataset.term); continue; }
+    const main = el.querySelector('.th.main'), subs = [...el.querySelectorAll('.th.sub')];
+    const mainHit = !q || hit(main.dataset.term);
+    let any = false;
+    for (const b of subs) { b.hidden = !mainHit && !hit(b.dataset.term); any = any || !b.hidden; }
+    el.querySelector('.pal-subs').hidden = !any;
+    el.hidden = !mainHit && !any;
+  }
+}
+const palFirst = () => [...palThemes.querySelectorAll('.th')].find(b => b.offsetParent);
+palFind.addEventListener('input', filterPalette);
+palFind.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); palFirst()?.click(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); palFirst()?.focus(); }
+  else if (e.key === 'Escape' && palFind.value) { e.preventDefault(); e.stopPropagation(); palFind.value = ''; filterPalette(); }
+});
 // The category list scrolls; the add form and "Edit categories" stay below it.
-pal.append(palThemes, palAdd, h('button', { class: 'text-btn pal-manage', type: 'button', 'data-manage': '' }, 'Edit categories'));
+pal.append(palFindBox, palThemes, palAdd, h('button', { class: 'text-btn pal-manage', type: 'button', 'data-manage': '' }, 'Edit categories'));
 
 function fillPalette() {
   const cur = palCur.theme;
@@ -2324,6 +2354,7 @@ function fillPalette() {
   palThemes.replaceChildren(
     h('button', { class: 'th th-none' + (!cur && (!palCur.color || palCur.color === 'default') ? ' sel' : ''), type: 'button', 'data-none': '', title: 'No category' }, h('span', null, 'None')),
     ...items);
+  filterPalette();
 }
 
 pal.addEventListener('click', e => {
@@ -2354,6 +2385,8 @@ function openPalette(anchor, cur, pick) {
   const base = nt && findCategory(nt) ? nt : vc !== null && findCategory(vc) ? vc : null;
   palParent.value = '';
   palParent.dataset.want = base ? mainTerm(base) : '';
+  palFind.value = '';
+  palFindBox.hidden = !categories().length;
   fillPalette();
   pal.hidden = false;
   const r = anchor.getBoundingClientRect(), pw = pal.offsetWidth, ph = pal.offsetHeight;
@@ -2364,9 +2397,10 @@ function openPalette(anchor, cur, pick) {
   pal.style.top = y + 'px';
   const sel = palThemes.querySelector('.th.sel');
   if (sel) sel.scrollIntoView({ block: 'center' });
-  // Ready to type a new category. Not on touch screens: the keyboard would
-  // cover the list when the user only wants to pick one.
-  if (mqMouse.matches) palInput.focus({ preventScroll: true });
+  // Ready to type: find a category, or a new one when there are none yet.
+  // Not on touch screens: the keyboard would cover the list when the user
+  // only wants to pick one.
+  if (mqMouse.matches) (palFindBox.hidden ? palInput : palFind).focus({ preventScroll: true });
 }
 function closePalette() { pal.hidden = true; palPick = null; }
 

@@ -642,6 +642,8 @@ body.selecting .card .c-tags { opacity: 1; } /* actions stay hidden while select
 .th .cat-ic { width: 16px; height: 16px; flex: none; }
 .th:hover { border-color: var(--muted); }
 .th.sel { border-color: var(--text); }
+.pal-find { margin: 0; height: 34px; border-radius: 17px; }
+.pal-find[hidden], .pal-themes [hidden] { display: none; }
 .pal-add { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .pal-add .cat-parent { flex: 1 1 100%; min-width: 0; height: auto; padding: 6px 8px; font-size: 13px; }
 .pal-add .cat-input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
@@ -897,7 +899,7 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   html[data-cols="3"] .c-sel { width: 22px; height: 22px; top: -7px; left: -7px; }
   .c-media { margin: -10px -12px 8px; }
   .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .cat-input, .pal-add .cat-input, .cat-parent, .pal-add .cat-parent { font-size: 16px; }
+  .cat-input, .pal-add .cat-input, .cat-parent, .pal-add .cat-parent, .pal-find input { font-size: 16px; }
   .cat-tile { width: 36px; height: 48px; }
   .cat-slider { grid-template-columns: 72px 1fr 46px; gap: 8px; }
   .cat-slider input::-webkit-slider-thumb { width: 28px; height: 28px; }

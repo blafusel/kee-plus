@@ -1,7 +1,24 @@
 # To do
 
-- Run `deploy.sh` on the NAS for the HTTPS upload fix (`2ce9ecd`), then
-  check paste and the attach button on the iPhone.
+- Run `deploy.sh` on the NAS (now at v1.12.0; includes the HTTPS upload
+  fix `2ce9ecd`), then check paste and the attach button on the iPhone.
+- Check the "Archived" chip next to a long category tag on a phone with
+  3 cards per row (only desktop was tested).
+- Server input hardening (security review 2026-11-27, all confirmed on a
+  test server; each needs network access to the port):
+  - `Infinity`/`NaN` in a synced note is stored and returned, and every
+    client's `JSON.parse` then fails, so sync stops on all devices. Reject
+    with `json.loads(..., parse_constant=...)` and `allow_nan=False`.
+  - A negative `Content-Length` on `POST /api/sync` passes the size check
+    and `rfile.read(-1)` reads without limit; a non-numeric one raises
+    outside the `try`.
+  - `updatedAt: NaN` drops the connection and leaves a half-applied
+    transaction on the shared connection; a huge `updatedAt` (`9e18`)
+    locks a note against every later edit. Require a finite value with a
+    cap, and roll back on exception.
+  - Add `X-Frame-Options: DENY` / `frame-ancestors 'none'` (clickjacking).
+  - `CSS.escape()` the id in `.card[data-id="${id}"]` selectors; check
+    `f.id` against the file id format in `fileUrl`.
 - Headless UI checks are scratch scripts and were lost when the scratchpad
   was cleared. Consider keeping a small set under `tools/` (they must only
   ever target a local test server).

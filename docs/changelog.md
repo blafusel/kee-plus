@@ -4,6 +4,51 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-11-28
+
+- **"Take a note…" in Pinned.** The Pinned view had no composer. It now
+  has one, and a note started there (composer, Ctrl/⌘+Enter, phone
+  modal, `openNew()`) starts pinned, so it stays in the view once it
+  closes. Revert: `pinned` in `draftLook()` and `view === 'pinned'` in
+  `render()` (composer) and `openNew()`.
+- **Find field in the category palette.** "Find category" at the top of
+  the palette filters it by name, like the sidebar's; Enter picks the
+  first match, ↓ moves into the list, Esc clears it. With a mouse it has
+  focus on open (it was the "New category" field). Why: long category
+  lists. Revert: `palFind`/`filterPalette()` in app.js, `.pal-find` in
+  app.css.
+
+## 2026-11-27
+
+- **Bookmarked categories** (v1.13.0, `b81275f`). A Bookmarks section in
+  the sidebar under Pinned lists bookmarked categories in category order
+  (subs as `Main › Sub`), working like normal entries (click, counts,
+  keys, drop targets). Toggled from a sidebar entry (hover, mouse only)
+  or a Settings › Categories row; synced as `settings.catStars`; can be
+  switched off in Settings › General › "Show in the sidebar". Why: quick
+  access to often-used categories. Revert: `git revert b81275f`; the
+  stored `catStars` list is then ignored.
+- **Search results group by category** (v1.12.0, `bf386bc`). "Group by
+  category" and "Sub-categories too" used to be ignored while a search
+  was typed; results now group like Notes, under a result-count label.
+  Saved folds are ignored in search so a fold never hides a match; folds
+  made while searching (`searchFolds`) end with the search. Why: owner
+  wanted sort/group to apply to results. Revert: `git revert bf386bc`
+  (also reverts the Archived chip), or put `&& !q` back on `groupByCat`
+  in `render()`.
+- **"Archived" chip on archived notes** (v1.12.0, `bf386bc`). Search
+  results and category views include archived notes, which looked like
+  live ones. A dashed chip next to the category tag (`.c-arch`, in the
+  new `.c-tags` wrapper) says so; the Archive view hides it. Revert: the
+  `tags` line in `card()` and the `.c-tags`/`.c-arch` rules in app.css.
+- **Card buttons clickable over the category tag** (v1.11.1, `f35cf62`).
+  On hover the tag faded to `opacity: 0`, which made it a stacking
+  context painted above `.c-actions` in the same grid cell, so it took
+  their clicks. `.c-actions` now has `z-index: 1` and the hidden tag is
+  click-through. Revert: `git revert f35cf62`.
+- **Security review** (no code change). No XSS or SQL injection found.
+  Four server input bugs confirmed; see docs/todo.md.
+
 ## 2026-11-26
 
 - **Dragging a note centres its category in the sidebar.** The sidebar
