@@ -4,6 +4,16 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-11-29
+
+- **Collapsed sidebar peeks open.** With the sidebar collapsed (mini),
+  resting the mouse on it (0.15 s) or dragging notes onto it opens it at
+  full width over the board until the mouse leaves or the drag ends. The
+  board and top bar stay put and the stored mini setting is unchanged.
+  Why: owner request; the mini sidebar had no names and was a poor drop
+  target. Revert: `setPeek()` and its listeners in app.js, the peek
+  rules and `--main-w` in app.css.
+
 ## 2026-11-28
 
 - **Sidebar top stays in place.** Notes, Find category, Pinned and

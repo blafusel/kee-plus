@@ -2058,6 +2058,7 @@ function endNoteDrag() {
   dragOpen.clear();
   navCatsKey = ''; renderNavCats(); // fold back what the drag opened
   $('#sidebar').scrollTop = dragSideTop; // and scroll back
+  setTimeout(() => setPeek($('#sidebar').matches(':hover')), 0); // fold a peek back
 }
 // Holding dragged notes over a closed main category with subs opens it after
 // a moment, so they can be dropped on a sub-category.
@@ -3419,6 +3420,7 @@ $('#menuBtn').addEventListener('click', () => {
     const open = document.body.classList.toggle('side-open');
     $('#scrim').hidden = !open;
   } else {
+    setPeek(false);
     writeLS(K.mini, document.body.classList.toggle('side-mini'));
     layout();
   }
@@ -3446,6 +3448,27 @@ $('#sidebar').addEventListener('click', e => {
   if (b) setView(b.dataset.view === view && /^(cat|color):/.test(view) ? 'notes' : b.dataset.view);
 });
 if (readLS(K.mini, false)) document.body.classList.add('side-mini');
+// Peek: the mini sidebar opens full width over the board while the mouse
+// is on it (after a short pause) or notes are dragged onto it, and folds
+// back when the mouse leaves or the drag ends. side-mini is off meanwhile
+// (body.side-peek); the stored mini setting is untouched.
+let peekTimer = 0, peekAnim = 0;
+function setPeek(on) {
+  clearTimeout(peekTimer);
+  const b = document.body;
+  if (on === b.classList.contains('side-peek')) return;
+  if (on && (!b.classList.contains('side-mini') || mqPhone.matches)) return;
+  b.classList.add('peek-anim');
+  clearTimeout(peekAnim); peekAnim = setTimeout(() => b.classList.remove('peek-anim'), 200);
+  b.classList.toggle('side-peek', on);
+  b.classList.toggle('side-mini', !on);
+}
+{
+  const side = $('#sidebar');
+  side.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(peekTimer); peekTimer = setTimeout(() => setPeek(true), 150); } });
+  side.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !dragIds) { clearTimeout(peekTimer); peekTimer = setTimeout(() => setPeek(false), 250); } });
+  side.addEventListener('dragenter', () => { if (dragIds) setPeek(true); });
+}
 
 // Sidebar width: drag the handle on its right edge (desktop, not in the mini
 // sidebar). Saved per device; a double-click resets it. Phones keep their own.

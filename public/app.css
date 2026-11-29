@@ -294,11 +294,20 @@ body.side-mini { --side-w: 80px; }
 body.side-mini .nav-item { width: 48px; margin-left: 16px; padding: 0 14px; border-radius: 24px; }
 body.side-mini .nav-item span:not(.nav-dot), body.side-mini .nav-hint { display: none; }
 body.side-mini .brand { width: auto; }
+/* Peek: the mini sidebar opens full width over the board while the mouse is
+   on it or notes are dragged onto it (app.js setPeek). side-mini is off
+   meanwhile; --main-w keeps the board and the top bar where they were. */
+.sidebar { overflow-x: hidden; }
+body.peek-anim .sidebar { transition: width .15s ease, box-shadow .15s ease; }
+body.side-peek { --main-w: 80px; }
+body.side-peek .sidebar { background: var(--bg); box-shadow: 4px 0 24px rgba(0, 0, 0, .22); }
+body.side-peek .brand { width: auto; }
+body.side-peek .side-resize { display: none; }
 .scrim { position: fixed; inset: 0; z-index: 24; background: rgba(0, 0, 0, .4); }
 
 /* ---------- main ---------- */
 main {
-  padding: calc(var(--top-h) + env(safe-area-inset-top) + 28px) 24px 80px calc(var(--side-w) + 8px);
+  padding: calc(var(--top-h) + env(safe-area-inset-top) + 28px) 24px 80px calc(var(--main-w, var(--side-w)) + 8px);
   min-height: 100dvh;
 }
 
