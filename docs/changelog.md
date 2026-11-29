@@ -6,6 +6,15 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-11-28
 
+- **Sidebar top stays in place.** Notes, Find category, Pinned and
+  Bookmarks sit in `#navTop`, which sticks to the top of the sidebar
+  while the categories scroll, with a border below. Settings › General ›
+  Sidebar › "Keep the top of the sidebar in place" (`mn.navTopPin`, per
+  device, default on); off, the wrapper is `display: contents` and the
+  sidebar scrolls as before. Dragging a note centres its category in the
+  part below the block. Why: owner request; the views were out of reach
+  in a long list. Revert: the `.nav-top` rules in app.css, `navTopBox`
+  in app.js and the wrapper in index.html.
 - **Category sort layout tries reverted.** Two attempts to keep a
   category's cards together under the Category sort were reverted at
   the owner's request: dealing cards across the columns in turn

@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -2028,7 +2028,9 @@ function centerDragCat(id) {
     top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
   }
   if (top === Infinity) return;
-  const s = side.getBoundingClientRect();
+  let s = side.getBoundingClientRect();
+  // The pinned top block covers the start of the list: centre in what is left.
+  if (document.documentElement.classList.contains('nav-top-pin')) { const cut = $('#navTop').getBoundingClientRect().bottom - s.top; s = { top: s.top + cut, height: s.height - cut }; }
   const want = bottom - top > s.height - 16 ? top - s.top - 8 : (top + bottom) / 2 - (s.top + s.height / 2);
   side.scrollTop += want;
 }
@@ -2548,6 +2550,13 @@ function applyHideEmpty() { document.documentElement.classList.toggle('hide-empt
 hideEmptyBox.checked = readLS(K.hideEmpty, true) !== false;
 hideEmptyBox.addEventListener('change', () => { writeLS(K.hideEmpty, hideEmptyBox.checked); applyHideEmpty(); });
 applyHideEmpty();
+// Notes, Find category, Pinned and Bookmarks stay at the top while the
+// category list scrolls (html.nav-top-pin), per device, default on.
+const navTopBox = h('input', { type: 'checkbox', class: 'set-check' });
+function applyNavTop() { document.documentElement.classList.toggle('nav-top-pin', readLS(K.navTopPin, true) !== false); }
+navTopBox.checked = readLS(K.navTopPin, true) !== false;
+navTopBox.addEventListener('change', () => { writeLS(K.navTopPin, navTopBox.checked); applyNavTop(); });
+applyNavTop();
 // Text size of the sidebar entries and the note cards, 70–120 %, per device.
 // Applied while the slider moves; cards change height, so the grid is relaid.
 const TEXT_SIZE = { min: 70, max: 120, def: 100 };
@@ -2855,6 +2864,8 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
     navShowSeg),
   h('label', { class: 'set-row' }, navPinsBox,
     h('span', null, h('b', null, 'Show pinned notes with the note counts'), h('span', { class: 'settings-hint' }, 'Like 5 (2): five notes, two of them pinned. Shown when note counts are on.'))),
+  h('label', { class: 'set-row' }, navTopBox,
+    h('span', null, h('b', null, 'Keep the top of the sidebar in place'), h('span', { class: 'settings-hint' }, 'Notes, Find category, Pinned and Bookmarks stay put while the categories scroll.'))),
   h('label', { class: 'set-row' }, hideEmptyBox,
     h('span', null, h('b', null, 'Hide empty categories'), h('span', { class: 'settings-hint' }, 'Categories with no notes outside Archive and Trash. When shown, they are faded. They appear while you drag notes or find a category.'))),
   h('h2', null, 'Size'),
