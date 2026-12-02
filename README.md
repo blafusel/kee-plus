@@ -155,6 +155,14 @@ Ctrl/⌘+B, I and U, Ctrl/⌘+Shift+X for strikethrough and Ctrl/⌘+Shift+1, 2
 and 0 for headings work in both. On phones a formatting bar sits above the
 note's toolbar.
 
+Lists can have headings that group the items below them, such as Fruit
+and Dairy on a shopping list: type `# ` at the start of an item, press
+Ctrl/⌘+Shift+1 on it, or use Heading under the list. Drag an item by its
+handle to move it under another heading; a heading's handle moves it with
+its items. Checked items still collect at the bottom and go back under
+their heading when unchecked. Switch this off per device in Settings ›
+General › "Headings in lists" (on by default); existing headings stay.
+
 <p>
   <img src="docs/screenshots/editor-rich-desktop.png" width="49%" alt="A note in the rich-text editor">
   <img src="docs/screenshots/editor-markdown-desktop.png" width="49%" alt="The same note in the Markdown editor">

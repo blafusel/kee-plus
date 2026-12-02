@@ -411,6 +411,20 @@ main {
 .li-del { width: 26px !important; height: 26px !important; opacity: 0; }
 .li-del .ic { width: 16px; height: 16px; }
 .li:hover .li-del, .li:focus-within .li-del { opacity: 1; }
+.li-head textarea { font-weight: 700; font-size: 15px; }
+.li-head { margin-top: 6px; }
+.li-grip { flex: none; display: grid; place-items: center; width: 18px; height: 24px; margin: 0 -4px 0 -6px; color: var(--muted); cursor: grab; touch-action: none; border-radius: 6px; opacity: 0; }
+.li-grip .ic { width: 16px; height: 16px; }
+.li:hover .li-grip, .li:focus-within .li-grip { opacity: 1; }
+.ed-list.has-grips .li-add { padding-left: 14px; }
+.ed-list.has-grips .li.done { padding-left: 8px; }
+.li-moving { opacity: .4; }
+.li-drop { box-shadow: 0 -2px 0 var(--accent); }
+.li-addhead { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 13px; color: var(--muted); }
+.li-addhead:hover { background: var(--hover); color: var(--text); }
+.li-addhead .ic { width: 14px; height: 14px; }
+.c-items li.c-head { margin-top: 4px; font-weight: 600; }
+.c-items li.c-head:first-child { margin-top: 0; }
 .li-sep { margin-top: 8px; padding: 8px 0 4px 2px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
 
 .composer[data-themed] { border-color: transparent; }
@@ -982,6 +996,7 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   .modal .fmt-btn { min-width: 44px; height: 40px; }
   .modal .ed-close { display: none; }
   .li-del { opacity: .6; }
+  .li-grip { opacity: .6; }
   .toast { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   /* phone: the popup covers the bottom bar; icons only, Exit keeps a short label */
   .selbar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: space-between; }

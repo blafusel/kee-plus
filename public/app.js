@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -584,6 +584,16 @@ const EDITOR_HTML = `
     <button class="text-btn ed-close" type="button" data-a="close">Close</button>
   </div>`;
 
+// List headings: a list item with `head: true` is a heading that groups the
+// items below it, up to the next heading. Headings are never done; checked
+// items keep their place in the array, so unchecking one puts it back under
+// its heading. With the per-device setting on (mn.listHeads, default on),
+// "# " at the start of an item, Ctrl/Cmd+Shift+1 or the Heading button makes
+// one, and the grips drag items (a heading with its items) between them.
+// Off, existing headings still show; Backspace at a heading's start or
+// Ctrl/Cmd+Shift+0 turns it back into an item.
+let listHeads = readLS(K.listHeads, true) !== false;
+
 class Editor {
   constructor(root, mode) {
     this.root = root;
@@ -606,6 +616,7 @@ class Editor {
     root.addEventListener('click', e => this.onClick(e));
     root.addEventListener('change', e => this.onChange(e));
     root.addEventListener('paste', e => this.onPaste(e));
+    this.list.addEventListener('pointerdown', e => this.gripDown(e));
     // Format buttons (phones) keep the focus and selection in the note.
     $('.ed-fmt', root).addEventListener('pointerdown', e => { if (e.target.closest('.fmt-btn')) e.preventDefault(); });
   }
@@ -819,18 +830,23 @@ class Editor {
   renderList(focusId, caret = 'end') {
     const L = this.list, ro = !!this.d.trashed;
     const open = this.d.items.filter(i => !i.done), done = this.d.items.filter(i => i.done);
+    const grips = listHeads && !ro;
+    L.classList.toggle('has-grips', grips);
     const row = it => {
-      const ta = h('textarea', { class: 'li-text', rows: '1', readonly: ro, 'aria-label': 'List item', enterkeyhint: 'next' });
+      const head = !!it.head && !it.done;
+      const ta = h('textarea', { class: 'li-text', rows: '1', readonly: ro, 'aria-label': head ? 'Heading' : 'List item', placeholder: head ? 'Heading' : '', enterkeyhint: 'next' });
       ta.value = it.text;
-      return h('div', { class: 'li' + (it.done ? ' done' : ''), dataset: { id: it.id } },
-        h('input', { type: 'checkbox', class: 'li-check', checked: it.done, disabled: ro, 'aria-label': 'Done' }),
+      return h('div', { class: 'li' + (it.done ? ' done' : '') + (head ? ' li-head' : ''), dataset: { id: it.id } },
+        grips && !it.done ? h('span', { class: 'li-grip', 'aria-hidden': 'true', title: head ? 'Drag to move this heading and its items' : 'Drag to move' }, icon('grip')) : null,
+        head ? null : h('input', { type: 'checkbox', class: 'li-check', checked: it.done, disabled: ro, 'aria-label': 'Done' }),
         ta,
-        ro ? null : h('button', { class: 'icon-btn li-del', type: 'button', 'data-a': 'del', 'aria-label': 'Delete item', tabindex: '-1' }, icon('x')));
+        ro ? null : h('button', { class: 'icon-btn li-del', type: 'button', 'data-a': 'del', 'aria-label': head ? 'Delete heading' : 'Delete item', tabindex: '-1' }, icon('x')));
     };
     L.replaceChildren(
       ...open.map(row),
       ro ? '' : h('div', { class: 'li li-add' }, icon('plus'),
-        h('textarea', { class: 'li-addtext', rows: '1', placeholder: 'List item', 'aria-label': 'New list item', enterkeyhint: 'next' })),
+        h('textarea', { class: 'li-addtext', rows: '1', placeholder: 'List item', 'aria-label': 'New list item', enterkeyhint: 'next' }),
+        listHeads ? h('button', { class: 'li-addhead', type: 'button', 'data-a': 'addhead', title: 'Add a heading to group the items below it (or type # at the start of an item)' }, icon('plus'), 'Heading') : null),
       done.length ? h('div', { class: 'li-sep' }, `${done.length} checked item${done.length > 1 ? 's' : ''}`) : '',
       ...done.map(row),
     );
@@ -845,6 +861,70 @@ class Editor {
     }
   }
 
+  // The ids a grip drags: an item alone, or a heading with its items (open
+  // and checked) up to the next heading.
+  dragSpan(id) {
+    const its = this.d.items, i = its.findIndex(x => x.id === id);
+    if (i < 0) return [];
+    if (!its[i].head) return [id];
+    let j = i + 1;
+    while (j < its.length && !(its[j].head && !its[j].done)) j++;
+    return its.slice(i, j).map(x => x.id);
+  }
+
+  // Drag a list row by its grip (mouse and touch). An item drops before the
+  // row under the pointer's half or at the end of the open items; a heading
+  // with its items only before another heading or at the end, so it never
+  // splits a section.
+  gripDown(e) {
+    const g = e.target.closest('.li-grip');
+    if (!g || this.d.trashed || e.button > 0) return;
+    e.preventDefault();
+    const row = g.closest('.li'), span = new Set(this.dragSpan(row.dataset.id));
+    const isHead = row.classList.contains('li-head');
+    const all = [...this.list.querySelectorAll('.li:not(.done):not(.li-add)')];
+    for (const r of all) if (span.has(r.dataset.id)) r.classList.add('li-moving');
+    const targets = all.filter(r => !span.has(r.dataset.id) && (!isHead || r.classList.contains('li-head')));
+    const endRow = $('.li-add', this.list) || all[all.length - 1];
+    const scroller = this.mode === 'modal' ? this.root.closest('.modal') || this.root : null;
+    let before = null, mark = null, scrollTimer = 0;
+    const setMark = el => { if (mark !== el) { mark && mark.classList.remove('li-drop'); mark = el; mark && mark.classList.add('li-drop'); } };
+    const move = ev => {
+      before = targets.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; }) || null;
+      setMark(before || endRow);
+      clearInterval(scrollTimer);
+      if (scroller) {
+        const b = scroller.getBoundingClientRect(), dy = ev.clientY < b.top + 40 ? -8 : ev.clientY > b.bottom - 40 ? 8 : 0;
+        if (dy) scrollTimer = setInterval(() => scroller.scrollBy(0, dy), 16);
+      }
+    };
+    const up = ev => {
+      g.removeEventListener('pointermove', move);
+      g.removeEventListener('pointerup', up);
+      g.removeEventListener('pointercancel', up);
+      clearInterval(scrollTimer);
+      setMark(null);
+      for (const r of all) r.classList.remove('li-moving');
+      if (ev.type === 'pointercancel') return;
+      const its = this.d.items, moving = its.filter(x => span.has(x.id)), rest = its.filter(x => !span.has(x.id));
+      let at = before ? rest.findIndex(x => x.id === before.dataset.id) : -1;
+      if (at < 0) { // the end: after the last open item
+        at = rest.length;
+        while (at > 0 && rest[at - 1].done) at--;
+      }
+      const next = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+      if (next.every((x, k) => x === its[k])) return;
+      this.d.items = next;
+      this.setItems();
+      this.renderList();
+    };
+    g.setPointerCapture(e.pointerId);
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerup', up);
+    g.addEventListener('pointercancel', up);
+    move(e);
+  }
+
   addItems(texts, afterId) {
     const fresh = texts.map(text => ({ id: uid(), text, done: false }));
     const idx = afterId ? this.d.items.findIndex(i => i.id === afterId) : -1;
@@ -857,10 +937,13 @@ class Editor {
   toggleKind() {
     const d = this.d;
     if (d.kind === 'text') {
-      const items = d.body.split('\n').filter(s => s.trim()).map(text => ({ id: uid(), text, done: false }));
+      const items = d.body.split('\n').filter(s => s.trim()).map(text => {
+        const m = listHeads && /^#{1,2} +(.*)$/.exec(text);
+        return m ? { id: uid(), text: m[1], done: false, head: true } : { id: uid(), text, done: false };
+      });
       this.set({ kind: 'list', items, body: '' });
     } else {
-      this.set({ kind: 'text', body: d.items.map(i => i.text).join('\n'), items: [] });
+      this.set({ kind: 'text', body: d.items.map(i => (i.head ? '# ' : '') + i.text).join('\n'), items: [] });
     }
     this.fill();
     this.focusMain();
@@ -883,10 +966,18 @@ class Editor {
     }
     else if (t.classList.contains('li-text')) {
       const it = this.item(t.closest('.li').dataset.id);
+      if (it && listHeads && !it.head && /^# /.test(t.value)) {
+        const caret = Math.max(0, t.selectionStart - 2);
+        Object.assign(it, { text: t.value.slice(2), head: true, done: false });
+        this.setItems();
+        return this.renderList(it.id, caret);
+      }
       if (it) { it.text = t.value; this.setItems(); }
       autosize(t);
     } else if (t.classList.contains('li-addtext') && t.value) {
-      const [it] = this.addItems([t.value]);
+      const head = listHeads && /^# /.test(t.value);
+      const [it] = this.addItems([head ? t.value.slice(2) : t.value]);
+      if (head) { it.head = true; this.setItems(); }
       this.renderList(it.id);
     }
   }
@@ -922,6 +1013,17 @@ class Editor {
     const rows = [...this.list.querySelectorAll('.li-text, .li-addtext')];
     const at = rows.indexOf(t);
 
+    // Ctrl/Cmd+Shift+1 (or 2) makes the item a heading, +0 an item again.
+    if (isItem && !t.readOnly && (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && ['Digit0', 'Digit1', 'Digit2'].includes(e.code)) {
+      e.preventDefault();
+      const it = this.item(t.closest('.li').dataset.id), head = e.code !== 'Digit0';
+      if (!it || !!it.head === head || (head && !listHeads)) return;
+      const caret = t.selectionStart;
+      if (head) Object.assign(it, { head: true, done: false }); else delete it.head;
+      this.setItems();
+      return this.renderList(it.id, caret);
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (!isItem || t.readOnly) return;
@@ -942,6 +1044,11 @@ class Editor {
       if (t.readOnly) return;
       e.preventDefault();
       const id = t.closest('.li').dataset.id, it = this.item(id);
+      if (it && it.head && t.value) { // a heading's start: back to a plain item
+        delete it.head;
+        this.setItems();
+        return this.renderList(id, 0);
+      }
       const prevIt = prev && prev.classList.contains('li-text') ? this.item(prev.closest('.li').dataset.id) : null;
       if (!t.value && !prevIt) { // empty first item: remove and go to the title
         this.d.items = this.d.items.filter(i => i.id !== id);
@@ -1057,6 +1164,12 @@ class Editor {
         this.start('list');
         this.expand();
         return this.focusMain();
+      case 'addhead': {
+        const fresh = { id: uid(), text: '', done: false, head: true };
+        this.d.items.push(fresh);
+        this.setItems();
+        return this.renderList(fresh.id);
+      }
       case 'del': {
         const row = btn.closest('.li'), rows = [...this.list.querySelectorAll('.li-text, .li-addtext')];
         const prev = rows[rows.indexOf($('.li-text', row)) - 1];
@@ -1573,10 +1686,20 @@ function card(n) {
   if (imgs.length) el.append(cardMedia(imgs)); // after the pin: .c-pin.on + :not(.c-media)
   if (n.title) el.append(h('h3', { class: 'c-title' }, linkify(n.title)));
   if (n.kind === 'list') {
-    const open = n.items.filter(i => !i.done && i.text.trim()), done = n.items.filter(i => i.done);
+    const open = n.items.filter(i => !i.done && !i.head && i.text.trim()), done = n.items.filter(i => i.done);
     if (open.length) {
-      el.append(h('ul', { class: 'c-items' }, open.slice(0, 10).map(it =>
-        h('li', null, h('input', { type: 'checkbox', class: 'c-check', 'data-item': it.id, 'aria-label': 'Done', disabled: n.trashed }), h('span', null, linkify(it.text))))));
+      // The first ten open items, each under its heading (headings with no
+      // open item below them are left out).
+      const lis = [];
+      let head = null, k = 0;
+      for (const it of n.items) {
+        if (it.head && !it.done) { head = it; continue; }
+        if (it.done || !it.text.trim()) continue;
+        if (k++ >= 10) break;
+        if (head) { if (head.text.trim()) lis.push(h('li', { class: 'c-head' }, h('span', null, linkify(head.text)))); head = null; }
+        lis.push(h('li', null, h('input', { type: 'checkbox', class: 'c-check', 'data-item': it.id, 'aria-label': 'Done', disabled: n.trashed }), h('span', null, linkify(it.text))));
+      }
+      el.append(h('ul', { class: 'c-items' }, lis));
     }
     if (open.length > 10) el.append(h('div', { class: 'c-more' }, `+ ${open.length - 10} more`));
     if (done.length) el.append(h('div', { class: 'c-more' }, `+ ${done.length} checked item${done.length > 1 ? 's' : ''}`));
@@ -2583,6 +2706,13 @@ titleFirstBox.addEventListener('change', () => {
   composer.titleHint();
   modalEd.titleHint();
 });
+const listHeadsBox = h('input', { type: 'checkbox', class: 'set-check' });
+listHeadsBox.checked = listHeads;
+listHeadsBox.addEventListener('change', () => {
+  listHeads = listHeadsBox.checked;
+  writeLS(K.listHeads, listHeads);
+  for (const ed of [composer, modalEd]) if (ed.d && ed.d.kind === 'list') ed.renderList();
+});
 // What the sidebar categories show on the right: shortcut keys (boxed
 // letters), note counts (plain numbers), both or nothing. Per device,
 // default keys; the keys work either way and never show on touch screens.
@@ -2930,6 +3060,8 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
   h('h2', null, 'Notes and search'),
   h('label', { class: 'set-row' }, titleFirstBox,
     h('span', null, h('b', null, 'Start new notes with the title'), h('span', { class: 'settings-hint' }, 'Typing in a new note goes to the title first; Enter moves on to the note. Off: straight into the note.'))),
+  h('label', { class: 'set-row' }, listHeadsBox,
+    h('span', null, h('b', null, 'Headings in lists'), h('span', { class: 'settings-hint' }, 'Group list items under headings: type # and a space at the start of an item, press Ctrl+Shift+1, or use Heading under the list. Drag the handles to move items between headings. Off: existing headings stay.'))),
   h('div', { class: 'set-block' },
     h('b', null, 'Note editor'),
     h('span', { class: 'settings-hint' }, 'Formatting: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+X strikethrough, Ctrl+Shift+1 or 2 heading, Ctrl+Shift+0 normal text (\u2318 on a Mac); buttons on phones. Markdown shows the marks, like **bold**; rich text shows bold as bold. Both keep the same notes.'),
