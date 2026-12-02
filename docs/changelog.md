@@ -6,6 +6,13 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-11-29
 
+- **Images take no clicks while selecting.** In select mode a click on a
+  card's image selects the card, and browser-extension hover overlays on
+  images no longer start. Why: clicks on images missed the card. Revert:
+  the `body.selecting .c-media, .c-img` rule in app.css.
+- **GitHub link in Settings.** A line under every Settings tab links to
+  the public repo (`.set-about`). Why: owner request. Revert: the
+  `set-about` paragraph in `settingsEl` and its rules in app.css.
 - **Collapsed sidebar peeks open.** With the sidebar collapsed (mini),
   resting the mouse on it (0.15 s) or dragging notes onto it opens it at
   full width over the board until the mouse leaves or the drag ends. The

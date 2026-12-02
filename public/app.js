@@ -3167,7 +3167,11 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
     h('h3', { class: 'set-h3' }, 'Available icons'),
     h('div', { class: 'nav-find ico-find' }, icon('search'), icoFind),
     icoGrid),
-  setPane('import', importEl));
+  setPane('import', importEl),
+  // Under every tab: where the code and the releases are.
+  h('p', { class: 'set-about' }, icon('link'), 'Kee+ is open source: ',
+    h('a', { href: 'https://github.com/blafusel/kee-plus', target: '_blank', rel: 'noopener' }, 'github.com/blafusel/kee-plus'),
+    ' (code, releases, issues).'));
 showSetTab(setTab);
 
 // Fine-tune sliders per main category, on top of its palette colour.

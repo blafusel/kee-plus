@@ -523,6 +523,9 @@ body.selecting .card:not(.sel) .c-sel { color: transparent; }
 .card.sel .c-sel { background: var(--text); color: var(--bg); box-shadow: var(--shadow); }
 .card.sel { box-shadow: 0 0 0 2px var(--base-text); }
 body.selecting .c-actions, body.selecting .c-pin:not(.on) { opacity: 0 !important; pointer-events: none; }
+/* Images take no pointer events while selecting: a click anywhere on one
+   selects the card, and hover overlays (browser extensions) never start. */
+body.selecting .c-media, body.selecting .c-img { pointer-events: none; }
 @media (hover: none) {
   .c-sel { display: none; }
   body.selecting .c-sel { display: grid; }
@@ -702,6 +705,9 @@ body.selecting .card .c-tags { opacity: 1; } /* actions stay hidden while select
 
 /* ---------- settings ---------- */
 .settings { max-width: 600px; margin: 0 auto; }
+.set-about { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+.set-about .ic { width: 16px; height: 16px; margin-right: 4px; }
+.set-about a { color: var(--accent); }
 .settings h2 { margin: 0 0 6px; font-size: 18px; }
 /* Tabs: General, Categories, Import. */
 .set-tabs { display: flex; gap: 4px; margin: 0 0 24px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
