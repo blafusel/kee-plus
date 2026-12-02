@@ -1465,7 +1465,7 @@ function fillBoard(n) {
           h('button', { class: 'group-btn', type: 'button', 'aria-expanded': String(!shut), dataset: { group: key } },
             icon('chev'), h('span', null, label), h('span', { class: 'group-n' }, String(opt.n || ns.length))));
       }
-      page.grid = h('div', { class: cls }, head);
+      page.grid = h('div', { class: cls, dataset: { si: String(page.si) } }, head);
       board.append(page.grid);
       if (head) added.push(head);
       if (shut) page.ni = ns.length; // a folded group shows its label only
@@ -1742,7 +1742,12 @@ const SORTS = {
   title: { label: 'Title, A–Z', cmp: byLabel(1) },
   titleDesc: { label: 'Title, Z–A', cmp: byLabel(-1) },
   cat: { label: 'Category', cmp: (a, b) => catRank(a) - catRank(b) || b.createdAt - a.createdAt },
+  custom: { label: 'Custom (drag to arrange)', cmp: (a, b) => noteKey(b) - noteKey(a) || b.createdAt - a.createdAt },
 };
+// Custom order: a synced per-note `rank`, highest first; a note without one
+// uses its createdAt, so new notes start at the top. Set by dragging a card
+// between others on the board (arrangeNotes()).
+const noteKey = n => (typeof n.rank === 'number' ? n.rank : n.createdAt);
 // "Category" sort: a flat list in the Settings category order (subs after
 // their main), notes without a category last, newest first inside each.
 // Its key is 'cat' because a stored 'category' (the old sort) still turns
@@ -2123,6 +2128,80 @@ for (const box of [navCats, navStars]) box.addEventListener('drop', e => {
   document.addEventListener('dragend', go, true);
   setTimeout(go, 250);
 });
+
+// Arrange by hand: drop dragged notes before or after a card in the same
+// section (same pinned state), whatever the sort; the sort then becomes
+// Custom. Row-major masonry, so the card's left half means before, the right
+// half after. Gaps between cards keep the last mark.
+let arrangeAt = null; // { el, sec, after }
+function arrangeMark(at) {
+  if (arrangeAt && (!at || arrangeAt.el !== at.el || arrangeAt.after !== at.after)) arrangeAt.el.classList.remove('drop-before', 'drop-after');
+  arrangeAt = at;
+  if (at) at.el.classList.add(at.after ? 'drop-after' : 'drop-before');
+}
+function arrangeTarget(e) {
+  const el = e.target.closest && e.target.closest('.grid > .card');
+  if (!el) return e.target.closest && arrangeAt && arrangeAt.el.parentElement.contains(e.target) ? arrangeAt : null;
+  if (dragIds.includes(el.dataset.id)) return null;
+  const sec = page.sections[Number(el.parentElement.dataset.si)], tn = notes.get(el.dataset.id);
+  if (!sec || !tn) return null;
+  const inSec = new Set(sec[1].map(n => n.id));
+  if (!dragIds.every(id => inSec.has(id) && !!notes.get(id).pinned === !!tn.pinned)) return null;
+  const r = el.getBoundingClientRect();
+  return { el, sec, after: e.clientX > r.left + r.width / 2 };
+}
+board.addEventListener('dragover', e => {
+  if (!dragIds) return;
+  const at = arrangeTarget(e);
+  arrangeMark(at);
+  if (!at) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+});
+board.addEventListener('dragleave', e => { if (dragIds && !board.contains(e.relatedTarget)) arrangeMark(null); });
+document.addEventListener('dragend', () => arrangeMark(null), true);
+board.addEventListener('drop', e => {
+  const at = dragIds && arrangeTarget(e);
+  arrangeMark(null);
+  if (!at) return;
+  e.preventDefault();
+  const ids = dragIds;
+  endNoteDrag();
+  arrangeNotes(ids, at);
+  selected.clear();
+  // Re-render after dragend, as for a drop on a category (see there).
+  let done = false;
+  const go = () => { if (done) return; done = true; document.removeEventListener('dragend', go, true); render(); };
+  document.addEventListener('dragend', go, true);
+  setTimeout(go, 250);
+});
+function arrangeNotes(ids, at) {
+  const ns = at.sec[1], moving = ns.filter(n => ids.includes(n.id)), rest = ns.filter(n => !ids.includes(n.id));
+  const i = rest.findIndex(n => n.id === at.el.dataset.id) + (at.after ? 1 : 0);
+  const order = [...rest.slice(0, i), ...moving, ...rest.slice(i)];
+  const wasSort = sortBy;
+  if (sortBy === 'custom' && order.every((n, j) => n === ns[j])) return;
+  const ranks = new Map(), k = moving.length;
+  const hi = i > 0 ? noteKey(rest[i - 1]) : null, lo = i < rest.length ? noteKey(rest[i]) : null;
+  if (sortBy === 'custom' && (hi === null || lo === null || (hi - lo) / (k + 1) > 1e-6)) {
+    // Already custom: only the moved notes change, placed between their new
+    // neighbours (keys run high to low).
+    moving.forEach((n, j) => ranks.set(n.id, hi === null ? lo + k - j : lo === null ? hi - j - 1 : hi - (hi - lo) * (j + 1) / (k + 1)));
+  } else {
+    // From another sort (or no room left between two keys): the whole view,
+    // as shown, becomes the custom order, below any note made from now on.
+    const base = Date.now();
+    page.sections.flatMap(s => (s === at.sec ? order : s[1])).forEach((n, j) => ranks.set(n.id, base - j));
+  }
+  const snap = [...ranks.keys()].map(id => [id, notes.get(id).rank]);
+  for (const [id, r] of ranks) updateNote(id, { rank: r });
+  if (sortBy !== 'custom') { sortBy = 'custom'; writeLS(sortKeys()[0], sortBy); sortBtnLabel(); }
+  const msg = `${k} note${k > 1 ? 's' : ''} moved` + (wasSort !== 'custom' ? '; sort is now Custom' : '');
+  toast(msg, () => {
+    for (const [id, r] of snap) updateNote(id, { rank: r });
+    if (wasSort !== sortBy) { sortBy = wasSort; writeLS(sortKeys()[0], sortBy); sortBtnLabel(); }
+  });
+}
 
 // Apply a patch to every selected note, with one Undo for all of them.
 // keep: the fields Undo restores.

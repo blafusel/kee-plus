@@ -31,7 +31,7 @@ the system setting.
 | Where notes live | Google's servers, Google account required | Your own server, one SQLite file; no account, no tracking |
 | Organising | Labels | Categories and sub-categories, each with a sidebar view, a shortcut key and drag-and-drop filing |
 | Look | A dozen colours and a few fixed pictures | One colour per category from a palette, fine-tunable; an icon per category; optional generated patterns |
-| Sorting | Manual drag order only | Date created, last edited or title, either direction |
+| Sorting | Manual drag order only | Date created, last edited, title or category, or your own order by dragging |
 | Grouping | – | By category and sub-category, foldable sections |
 | Formatting | Basic rich text (bold, italic, underline, headings) | Bold, italic, underline, strikethrough, two headings; rich-text or Markdown editor, keyboard shortcuts |
 | Card size | Grid or list | Zoom slider from small to large cards (1–3 columns on phones) |
@@ -123,6 +123,11 @@ every device and stay out of the code.
 The sort menu (top bar) offers date created, last edited or title, in
 either direction. "Last edited" moves a note only when its text, list or
 attachments change, not when it is pinned, archived or re-filed.
+
+With a mouse, drag a note between two others to put it there, whatever
+the sort; the sort then switches to "Custom", which keeps that order. The
+order is synced, so every device that picks Custom sees it. A note moves
+only within its own section (Pinned, Others or its category group).
 
 "Group by category" (on by default) splits the board into one section per
 category, pinned notes first in each. "Sub-categories too" (on by default)

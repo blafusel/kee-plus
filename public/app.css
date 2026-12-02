@@ -467,6 +467,13 @@ main {
 }
 .card:not([data-color=default]), .card[data-themed] { border-color: transparent; }
 .card:hover { box-shadow: var(--shadow); }
+/* Arrange by hand: a bar in the gap where the dragged notes will go. */
+.card.drop-before::before, .card.drop-after::before {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 2px;
+  background: var(--accent); pointer-events: none;
+}
+.card.drop-before::before { left: calc(var(--gap) / -2 - 3px); }
+.card.drop-after::before { right: calc(var(--gap) / -2 - 3px); }
 .c-title { margin: 0 26px 6px 0; font-size: calc(15px * var(--ts, 1)); font-weight: 600; line-height: 1.35; }
 .c-body {
   font-size: calc(14px * var(--ts, 1)); white-space: pre-wrap;
