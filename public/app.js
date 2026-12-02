@@ -1820,7 +1820,7 @@ function applyZoom() {
 
 // Its own toolbar button and popup (#zoomBtn, #zoomMenu), next to sort.
 const zoomBtn = $('#zoomBtn'), zoomMenu = $('#zoomMenu');
-const zoomInput = h('input', { type: 'range', class: 'zoom-input', 'aria-label': 'Card size' });
+const zoomInput = h('input', { type: 'range', class: 'zoom-input', autocomplete: 'off', 'aria-label': 'Card size' });
 const zoomOut = h('output', { class: 'zoom-val' });
 zoomMenu.append(
   h('label', { class: 'zoom' },
@@ -1836,9 +1836,14 @@ function fillZoom() {
   zoomInput.value = phone ? 4 - cols : cardW;
   zoomOut.textContent = zoomText();
 }
+// Firefox session restore writes saved form values back and fires `input`
+// on them; the slider has no min/max until the menu opens, so a restored 60
+// made 60px cards. Only a slider in an open menu counts, and it is clamped.
 zoomInput.addEventListener('input', () => {
+  if (zoomMenu.hidden) { fillZoom(); return; }
   const v = Number(zoomInput.value);
-  if (mqPhone.matches) cols = 4 - v; else cardW = v;
+  if (mqPhone.matches) cols = clampNum(4 - v, ZOOM.phone.min, ZOOM.phone.max, cols);
+  else cardW = clampNum(v, ZOOM.desk.min, ZOOM.desk.max, cardW);
   zoomOut.textContent = zoomText();
   applyZoom();
 });
@@ -2562,7 +2567,7 @@ applyNavTop();
 // Applied while the slider moves; cards change height, so the grid is relaid.
 const TEXT_SIZE = { min: 70, max: 120, def: 100 };
 const textPct = () => { const v = Math.round(Number(readLS(K.textSize, TEXT_SIZE.def))); return v >= TEXT_SIZE.min && v <= TEXT_SIZE.max ? v : TEXT_SIZE.def; };
-const textSizeIn = h('input', { type: 'range', class: 'zoom-input', min: String(TEXT_SIZE.min), max: String(TEXT_SIZE.max), step: '5', 'aria-label': 'Text size of sidebar and notes' });
+const textSizeIn = h('input', { type: 'range', class: 'zoom-input', autocomplete: 'off', min: String(TEXT_SIZE.min), max: String(TEXT_SIZE.max), step: '5', 'aria-label': 'Text size of sidebar and notes' });
 const textSizeVal = h('span', { class: 'set-val' });
 let textFrame = 0;
 function applyTextSize(pct, relayout) {
@@ -2576,7 +2581,7 @@ textSizeIn.addEventListener('input', () => { const v = Number(textSizeIn.value);
 // Sidebar spacing: the height of each entry, 60–120 %, per device, live.
 const NAV_SPACE = { min: 60, max: 120, def: 60 };
 const spacePct = () => { const v = Math.round(Number(readLS(K.navSpace, NAV_SPACE.def))); return v >= NAV_SPACE.min && v <= NAV_SPACE.max ? v : NAV_SPACE.def; };
-const navSpaceIn = h('input', { type: 'range', class: 'zoom-input', min: String(NAV_SPACE.min), max: String(NAV_SPACE.max), step: '5', 'aria-label': 'Spacing of sidebar entries' });
+const navSpaceIn = h('input', { type: 'range', class: 'zoom-input', autocomplete: 'off', min: String(NAV_SPACE.min), max: String(NAV_SPACE.max), step: '5', 'aria-label': 'Spacing of sidebar entries' });
 const navSpaceVal = h('span', { class: 'set-val' });
 function applyNavSpace(pct) {
   document.documentElement.style.setProperty('--sp', String(pct / 100));
@@ -2622,7 +2627,7 @@ const toastPosSeg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': '
   h('span', { class: 'seg-label' }, 'Position'),
   Object.entries(TOAST_POS).map(([value, label]) =>
     h('label', null, h('input', { type: 'radio', name: 'toastPos', value }), h('span', null, label))));
-const toastSecs = h('input', { type: 'range', class: 'zoom-input', min: '2', max: '20', step: '1', 'aria-label': 'Notification duration' });
+const toastSecs = h('input', { type: 'range', class: 'zoom-input', autocomplete: 'off', min: '2', max: '20', step: '1', 'aria-label': 'Notification duration' });
 const toastSecsVal = h('span', { class: 'set-val' });
 function applyToastPrefs() {
   const p = toastPrefs();
@@ -2990,7 +2995,7 @@ function catRow(cat, i, all, mains) {
         h('summary', null, 'Fine-tune colour'),
         TUNE_SLIDERS.map(([key, label, min, max, step, toSlider, , text]) => {
           const val = toSlider(tune);
-          const input = h('input', { type: 'range', min, max, step, value: val, 'data-k': key, 'aria-label': label + ' ' + term });
+          const input = h('input', { type: 'range', autocomplete: 'off', min, max, step, value: val, 'data-k': key, 'aria-label': label + ' ' + term });
           input.style.setProperty('--track', tuneTrack(key, look.hue));
           return h('label', { class: 'cat-slider' }, h('span', null, label), input, h('output', null, text(val)));
         }),
