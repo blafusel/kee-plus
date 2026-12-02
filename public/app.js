@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -593,6 +593,30 @@ const EDITOR_HTML = `
 // Off, existing headings still show; Backspace at a heading's start or
 // Ctrl/Cmd+Shift+0 turns it back into an item.
 let listHeads = readLS(K.listHeads, true) !== false;
+// Typing the first letter of a list item (or heading) capitalises it. Only a
+// typed letter at the start: paste, and a later edit back to lower case, stay
+// as they are. Per device (mn.listCaps), default on.
+let listCaps = readLS(K.listCaps, true) !== false;
+// A heading whose items are all checked hides (in the editor; cards already
+// skip headings with no open item). Unchecking one shows it again. A heading
+// with no items at all stays, so a new one can be filled.
+function doneHeads(items) {
+  const hide = new Set();
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].head || items[i].done) continue;
+    let j = i + 1, n = 0, open = 0;
+    for (; j < items.length && !(items[j].head && !items[j].done); j++) { n++; if (!items[j].done) open++; }
+    if (n && !open) hide.add(items[i].id);
+  }
+  return hide;
+}
+function capFirst(t, e) {
+  if (!listCaps || e.inputType !== 'insertText' || t.selectionStart !== 1 || t.selectionEnd !== 1) return;
+  const c = t.value[0], u = c.toLocaleUpperCase();
+  if (c === u || u.length !== 1) return;
+  t.value = u + t.value.slice(1);
+  t.setSelectionRange(1, 1);
+}
 
 class Editor {
   constructor(root, mode) {
@@ -829,7 +853,8 @@ class Editor {
 
   renderList(focusId, caret = 'end') {
     const L = this.list, ro = !!this.d.trashed;
-    const open = this.d.items.filter(i => !i.done), done = this.d.items.filter(i => i.done);
+    const hidden = doneHeads(this.d.items);
+    const open = this.d.items.filter(i => !i.done && !hidden.has(i.id)), done = this.d.items.filter(i => i.done);
     const grips = listHeads && !ro;
     L.classList.toggle('has-grips', grips);
     const row = it => {
@@ -908,10 +933,11 @@ class Editor {
       if (ev.type === 'pointercancel') return;
       const its = this.d.items, moving = its.filter(x => span.has(x.id)), rest = its.filter(x => !span.has(x.id));
       let at = before ? rest.findIndex(x => x.id === before.dataset.id) : -1;
-      if (at < 0) { // the end: after the last open item
-        at = rest.length;
-        while (at > 0 && rest[at - 1].done) at--;
-      }
+      if (at < 0) at = rest.length; // the end
+      // Land right after the row shown above the drop point, not inside a
+      // hidden (all checked) heading's section that sits in between.
+      const hidden = doneHeads(rest);
+      while (at > 0 && (rest[at - 1].done || hidden.has(rest[at - 1].id))) at--;
       const next = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
       if (next.every((x, k) => x === its[k])) return;
       this.d.items = next;
@@ -965,6 +991,7 @@ class Editor {
       this.syncRich();
     }
     else if (t.classList.contains('li-text')) {
+      capFirst(t, e);
       const it = this.item(t.closest('.li').dataset.id);
       if (it && listHeads && !it.head && /^# /.test(t.value)) {
         const caret = Math.max(0, t.selectionStart - 2);
@@ -975,6 +1002,7 @@ class Editor {
       if (it) { it.text = t.value; this.setItems(); }
       autosize(t);
     } else if (t.classList.contains('li-addtext') && t.value) {
+      capFirst(t, e);
       const head = listHeads && /^# /.test(t.value);
       const [it] = this.addItems([head ? t.value.slice(2) : t.value]);
       if (head) { it.head = true; this.setItems(); }
@@ -2713,6 +2741,9 @@ listHeadsBox.addEventListener('change', () => {
   writeLS(K.listHeads, listHeads);
   for (const ed of [composer, modalEd]) if (ed.d && ed.d.kind === 'list') ed.renderList();
 });
+const listCapsBox = h('input', { type: 'checkbox', class: 'set-check' });
+listCapsBox.checked = listCaps;
+listCapsBox.addEventListener('change', () => { listCaps = listCapsBox.checked; writeLS(K.listCaps, listCaps); });
 // What the sidebar categories show on the right: shortcut keys (boxed
 // letters), note counts (plain numbers), both or nothing. Per device,
 // default keys; the keys work either way and never show on touch screens.
@@ -3062,6 +3093,8 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
     h('span', null, h('b', null, 'Start new notes with the title'), h('span', { class: 'settings-hint' }, 'Typing in a new note goes to the title first; Enter moves on to the note. Off: straight into the note.'))),
   h('label', { class: 'set-row' }, listHeadsBox,
     h('span', null, h('b', null, 'Headings in lists'), h('span', { class: 'settings-hint' }, 'Group list items under headings: type # and a space at the start of an item, press Ctrl+Shift+1, or use Heading under the list. Drag the handles to move items between headings. Off: existing headings stay.'))),
+  h('label', { class: 'set-row' }, listCapsBox,
+    h('span', null, h('b', null, 'Capital first letter in list items'), h('span', { class: 'settings-hint' }, 'The first letter you type in a list item or heading becomes a capital. Pasted text and later edits stay as they are.'))),
   h('div', { class: 'set-block' },
     h('b', null, 'Note editor'),
     h('span', { class: 'settings-hint' }, 'Formatting: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+X strikethrough, Ctrl+Shift+1 or 2 heading, Ctrl+Shift+0 normal text (\u2318 on a Mac); buttons on phones. Markdown shows the marks, like **bold**; rich text shows bold as bold. Both keep the same notes.'),

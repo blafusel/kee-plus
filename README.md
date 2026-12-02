@@ -160,8 +160,11 @@ and Dairy on a shopping list: type `# ` at the start of an item, press
 Ctrl/⌘+Shift+1 on it, or use Heading under the list. Drag an item by its
 handle to move it under another heading; a heading's handle moves it with
 its items. Checked items still collect at the bottom and go back under
-their heading when unchecked. Switch this off per device in Settings ›
+their heading when unchecked; a heading whose items are all checked
+hides until one is unchecked again. Switch this off per device in Settings ›
 General › "Headings in lists" (on by default); existing headings stay.
+The first letter typed in a list item becomes a capital; switch it off
+with "Capital first letter in list items" in the same place.
 
 <p>
   <img src="docs/screenshots/editor-rich-desktop.png" width="49%" alt="A note in the rich-text editor">
