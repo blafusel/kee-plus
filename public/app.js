@@ -867,13 +867,28 @@ class Editor {
         ta,
         ro ? null : h('button', { class: 'icon-btn li-del', type: 'button', 'data-a': 'del', 'aria-label': head ? 'Delete heading' : 'Delete item', tabindex: '-1' }, icon('x')));
     };
+    // Checked items stay under their headings: each heading that has checked
+    // items shows above them as a label (edited in the open part, where it
+    // shows while it has open items).
+    const doneRows = () => {
+      const out = [];
+      let head = null, shown = null;
+      for (const it of this.d.items) {
+        if (it.head && !it.done) { head = it; continue; }
+        if (!it.done) continue;
+        if (head && head !== shown && head.text.trim()) out.push(h('div', { class: 'li-donehead' }, head.text));
+        shown = head;
+        out.push(row(it));
+      }
+      return out;
+    };
     L.replaceChildren(
       ...open.map(row),
       ro ? '' : h('div', { class: 'li li-add' }, icon('plus'),
         h('textarea', { class: 'li-addtext', rows: '1', placeholder: 'List item', 'aria-label': 'New list item', enterkeyhint: 'next' }),
         listHeads ? h('button', { class: 'li-addhead', type: 'button', 'data-a': 'addhead', title: 'Add a heading to group the items below it (or type # at the start of an item)' }, icon('plus'), 'Heading') : null),
       done.length ? h('div', { class: 'li-sep' }, `${done.length} checked item${done.length > 1 ? 's' : ''}`) : '',
-      ...done.map(row),
+      ...doneRows(),
     );
     for (const ta of L.querySelectorAll('textarea')) autosize(ta);
     if (focusId) {

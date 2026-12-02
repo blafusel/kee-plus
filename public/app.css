@@ -417,7 +417,7 @@ main {
 .li-grip .ic { width: 16px; height: 16px; }
 .li:hover .li-grip, .li:focus-within .li-grip { opacity: 1; }
 .ed-list.has-grips .li-add { padding-left: 14px; }
-.ed-list.has-grips .li.done { padding-left: 8px; }
+.ed-list.has-grips .li.done { padding-left: 16px; }
 .li-moving { opacity: .4; }
 .li-drop { box-shadow: 0 -2px 0 var(--accent); }
 .li-addhead { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 13px; color: var(--muted); }
@@ -425,6 +425,8 @@ main {
 .li-addhead .ic { width: 14px; height: 14px; }
 .c-items li.c-head { margin-top: 4px; font-weight: 600; }
 .c-items li.c-head:first-child { margin-top: 0; }
+.li-donehead { margin: 6px 0 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.ed-list.has-grips .li-donehead { margin-left: 18px; }
 .li-sep { margin-top: 8px; padding: 8px 0 4px 2px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
 
 .composer[data-themed] { border-color: transparent; }

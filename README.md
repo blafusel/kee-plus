@@ -159,8 +159,8 @@ Lists can have headings that group the items below them, such as Fruit
 and Dairy on a shopping list: type `# ` at the start of an item, press
 Ctrl/⌘+Shift+1 on it, or use Heading under the list. Drag an item by its
 handle to move it under another heading; a heading's handle moves it with
-its items. Checked items still collect at the bottom and go back under
-their heading when unchecked; a heading whose items are all checked
+its items. Checked items collect at the bottom, still grouped under their
+headings, and go back under their heading when unchecked; a heading whose items are all checked
 hides until one is unchecked again. Switch this off per device in Settings ›
 General › "Headings in lists" (on by default); existing headings stay.
 The first letter typed in a list item becomes a capital; switch it off
