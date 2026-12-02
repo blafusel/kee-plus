@@ -215,7 +215,11 @@ body.side-mini .nav-star, body.note-drag .nav-star, html.no-nav-bookmarks .nav-s
 .nav-find-x:hover { color: var(--text); background: var(--border); }
 .nav-find-x .ic { width: 16px; height: 16px; }
 .nav-none { margin: 6px 0 6px 24px; font-size: 13px; color: var(--muted); }
-body.side-mini .nav-find { display: none; }
+/* Mini sidebar: just the search icon in a round pill, at the field's place,
+   so the icons below sit where they do in the open sidebar. Hovering peeks
+   the sidebar open, which shows the field. */
+body.side-mini .nav-find { width: 48px; padding: 0; justify-content: center; }
+body.side-mini .nav-find > :not(.ic) { display: none; }
 @media (max-width: 700px) { .nav-find input { font-size: 16px; } }
 html.no-alt-nav .alt-nav-key { display: none; }
 /* Empty categories: faded, or hidden by the setting except while dragging notes. */
