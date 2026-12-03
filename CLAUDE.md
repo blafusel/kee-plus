@@ -193,6 +193,7 @@ The Attachments view uses the same sort (`renderGallery` in files.js, `tileCmp`)
 - `compose.yaml` publishes port 8090 on `127.0.0.1` only (`KEE_BIND` in `.env` overrides). On the NAS, `tailscale serve` proxies HTTPS on the tailnet to it, and Tailscale ACLs limit the NAS to the owner's devices. `MYNOTES_HOSTS` in `.env` (git-ignored) holds the `ts.net` name. There is no auth: anyone who reaches the port can read and write notes.
 - The SQLite database lives in `./data` next to the NAS clone. It is git-ignored and must be backed up separately.
 - `GET /api/notes?since=0` dumps every note, tombstones included. Use it for export and debugging.
+- Gzip (`server.py`, stdlib): text files in `public/` (`GZIP_TYPES`, kept gzipped per file and redone when its mtime changes, `Handler.send_head`) and JSON bodies over 1 KB (`send_json`), only when `Accept-Encoding` has `gzip`, with `Vary: Accept-Encoding`. `/api/files` is never compressed. A 1,600-note first sync goes from ~740 KB to ~86 KB; Lighthouse mobile cold load went from 77 to 97 (LCP 6.5 s to 2.2 s). Warm loads were already 100: only 304s. Test with `curl --compressed`, or `curl` without it for the plain body.
 
 ## Lessons
 

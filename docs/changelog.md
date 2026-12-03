@@ -4,6 +4,19 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-02
+
+- **Gzip.** The server gzips the app's text files and JSON responses over
+  1 KB when the browser accepts it. A first sync of 1,600 notes drops from
+  ~740 KB to ~86 KB. Why: Lighthouse cold load on simulated mobile scored
+  77 (LCP 6.5 s), now 97 (2.2 s). Revert: `send_head`, the gzip branch in
+  `send_json` and the `GZIP_*` constants in server.py.
+- **Accessibility fixes.** The phone "Take a note…" button text is a bit
+  darker (4.38:1 was under 4.5:1); group counts lost their 0.7 opacity
+  (2.73:1); the brand button's accessible name now includes its visible
+  title. Why: Lighthouse accessibility audit. Revert: the `.bottom-take`
+  and `.group-n` rules in app.css, `#brand` in index.html.
+
 ## 2026-11-29
 
 - **Images take no clicks while selecting.** In select mode a click on a

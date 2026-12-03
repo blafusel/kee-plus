@@ -467,7 +467,7 @@ main {
 .group-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .group-btn .ic { width: 16px; height: 16px; transition: transform .15s; }
 .group.shut .group-btn .ic { transform: rotate(-90deg); }
-.group-n { font-weight: 600; opacity: .7; }
+.group-n { font-weight: 600; } /* no opacity: at .7 it was 2.73:1, under 4.5:1 */
 .grid.shut { margin-bottom: 8px; }
 /* Sub-category sections under their main one: smaller, indented label. */
 .grid.group-sub { margin-top: -8px; }
@@ -968,7 +968,9 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   }
   .bottom-take {
     flex: 1; height: 50px; padding: 0 16px; border-radius: 14px;
-    background: var(--surface-2); color: var(--muted); text-align: left; font-size: 16px;
+    /* Muted, but nudged toward the text colour: plain --muted on --surface-2
+       is 4.38:1 in light mode, under the 4.5:1 minimum. */
+    background: var(--surface-2); color: color-mix(in srgb, var(--muted) 80%, var(--text)); text-align: left; font-size: 16px;
   }
   .bottombar .icon-btn { width: 48px; height: 48px; }
   .bottombar .icon-btn .ic { width: 24px; height: 24px; }

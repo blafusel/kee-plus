@@ -10,7 +10,10 @@ client's updatedAt timestamp. Deleted notes stay as tombstones
 Standard library only.
 """
 
+import email.utils
+import gzip
 import hashlib
+import io
 import ipaddress
 import json
 import os
@@ -26,6 +29,14 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
 DB_PATH = os.environ.get("MYNOTES_DB", "/data/notes.db")
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 10 * 1024 * 1024
+# Gzip: text files in public/ and JSON bodies above GZIP_MIN bytes, when the
+# client accepts it. A first sync of 1,600 notes is ~740 KB of JSON, about
+# a fifth of that gzipped. Files under /api/files are images and PDFs:
+# never compressed.
+GZIP_TYPES = (".html", ".js", ".css", ".svg", ".webmanifest", ".json")
+GZIP_MIN = 1024
+_gz_cache = {}  # file path -> (mtime_ns, gzipped bytes)
+_gz_lock = threading.Lock()
 # Host names the server answers to, besides IP addresses and localhost
 # (comma-separated, lower case, no port), e.g. "nas.tail1234.ts.net".
 EXTRA_HOSTS = {h.strip().lower().rstrip(".")
@@ -182,10 +193,55 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
         return None
 
+    def accepts_gzip(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
+    def send_head(self):
+        """Static files: as SimpleHTTPRequestHandler, but text files go out
+        gzipped when the client accepts it. The gzipped bytes are kept per
+        file and redone when its mtime changes."""
+        path = self.translate_path(self.path)
+        if os.path.isdir(path) and urlparse(self.path).path.endswith("/"):
+            path = os.path.join(path, "index.html")
+        if not (path.endswith(GZIP_TYPES) and os.path.isfile(path) and self.accepts_gzip()):
+            return super().send_head()
+        st = os.stat(path)
+        ims = self.headers.get("If-Modified-Since")
+        if ims and "If-None-Match" not in self.headers:
+            try:
+                if int(st.st_mtime) <= email.utils.parsedate_to_datetime(ims).timestamp():
+                    self.send_response(304)
+                    self.send_header("Vary", "Accept-Encoding")
+                    self.end_headers()
+                    return None
+            except (TypeError, ValueError, OverflowError, IndexError):
+                pass
+        with _gz_lock:
+            hit = _gz_cache.get(path)
+            if not hit or hit[0] != st.st_mtime_ns:
+                with open(path, "rb") as f:
+                    hit = (st.st_mtime_ns, gzip.compress(f.read(), 9, mtime=0))
+                _gz_cache[path] = hit
+        body = hit[1]
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+        self.end_headers()
+        return io.BytesIO(body)
+
     def send_json(self, obj, code=200):
         body = json.dumps(obj, separators=(",", ":")).encode()
+        gz = len(body) > GZIP_MIN and self.accepts_gzip()
+        if gz:
+            body = gzip.compress(body, 6, mtime=0)
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
