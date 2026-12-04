@@ -104,6 +104,8 @@ Category shortcut keys: `catKeys()` gives the sidebar categories, in sidebar ord
 
 **Links.** `findLinks()` finds `http(s)://` URLs (any host, so LAN names like `http://nas:5000` work) and `www.<name>.<tld>`; it drops trailing punctuation except a `)` that closes a `(` in the URL, and keeps only what `new URL()` parses as http(s). Cards linkify the title, body and list items (`linkify()`). The editor's fields are textareas, which can't hold links, so `Editor.renderLinks()` lists the note's links below the text (`.ed-links`), rebuilt from `chrome()` only when the set of links changes. A card link opens in a new tab without opening the note; in select mode it toggles the card like any click.
 
+**Top bar over an open note (desktop).** The modal's scrim covers the page, so the top bar is lifted above it (`html.modal-open .topbar { z-index: 51 }`, min-width 701px) and a capture `pointerdown` on `.topbar` closes the note first; the press then does its own job (the search takes focus and the typing searches, Settings opens). Phones keep the full-screen editor.
+
 **Remote updates to the open note** are applied only if the editor doesn't have focus (`refreshFromStore`). An open editor never has its text yanked away mid-typing.
 
 **Select mode.**

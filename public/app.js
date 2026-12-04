@@ -2545,6 +2545,10 @@ addEventListener('popstate', () => {
 });
 if (view !== 'notes' && !(history.state && history.state.view)) history.pushState({ view: true }, ''); // restored view
 $('#modalScrim').addEventListener('click', closeModal);
+// Desktop: the top bar stays above an open note (CSS) and stays usable. A
+// press there closes the note first, then does its own job (the search gets
+// focus, a button its click).
+$('.topbar').addEventListener('pointerdown', () => { if (!modal.hidden && !mqPhone.matches) closeModal(); }, true);
 
 // Keep the full-screen phone editor above the on-screen keyboard.
 if (window.visualViewport) {
