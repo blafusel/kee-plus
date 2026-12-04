@@ -382,11 +382,22 @@ function purgeOldTrash() {
 
 let syncing = false, syncAgain = false, syncTimer = 0, retries = 0;
 let bootV = null; // server's app version at our first sync; a change means a deploy
+// A deploy changed public/: this page runs old code. It stops syncing (edits
+// stay dirty in localStorage, and the new code sends them after the reload),
+// so old code never writes to the server again, and offers a Reload button.
+let stale = false;
+function showUpdate() {
+  stale = true;
+  setSync('stale');
+  $('#update').hidden = false;
+}
+function reloadApp() { persistNow(); location.reload(); }
 
 function scheduleSync(ms = 500) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms); }
 
 async function sync() {
   clearTimeout(syncTimer);
+  if (stale) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   for (const id of dirty) if (!notes.has(id)) dirty.delete(id);
@@ -414,14 +425,14 @@ async function sync() {
     rev = data.rev;
     retries = 0;
     persist();
-    // New code was deployed: save everything and reload, so old code never
-    // runs against data written by new code.
+    // New code was deployed: stop syncing and offer a reload (showUpdate).
     if (bootV === null) {
       bootV = data.v;
       if (bootV) $('#ver').textContent = 'v ' + bootV;
     } else if (data.v && data.v !== bootV) {
       persistNow();
-      location.reload();
+      if (changed) render();
+      showUpdate();
       return;
     }
     if (changed) {
@@ -443,13 +454,13 @@ async function sync() {
 function setSync(state) {
   const el = $('#sync');
   el.dataset.state = state;
-  el.title = { ok: 'Synced', busy: 'Saving…', off: 'Offline: changes are kept on this device' }[state];
+  el.title = { ok: 'Synced', busy: 'Saving…', off: 'Offline: changes are kept on this device', stale: 'New version: reload to sync (changes are kept on this device)' }[state];
 }
 
 // Last chance to push when the page goes away (iOS kills background tabs).
 function flush() {
   persistNow();
-  if (!dirty.size || !navigator.sendBeacon) return;
+  if (stale || !dirty.size || !navigator.sendBeacon) return;
   const changes = [...dirty].map(id => notes.get(id)).filter(Boolean);
   navigator.sendBeacon('api/sync', JSON.stringify({ since: rev, changes }));
 }
@@ -3898,6 +3909,7 @@ document.addEventListener('visibilitychange', () => {
   else sync();
 });
 addEventListener('pagehide', flush);
+$('#updateBtn').addEventListener('click', reloadApp);
 addEventListener('online', () => sync());
 setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 30000);
 

@@ -914,6 +914,20 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
 .toast button { color: var(--accent); font-weight: 700; padding: 6px 10px; border-radius: 6px; }
 .toast button:hover { background: rgba(255, 255, 255, .1); }
 
+/* ---------- new version banner (app.js showUpdate) ---------- */
+.update {
+  position: fixed; z-index: 85; left: 50%; transform: translateX(-50%);
+  top: calc(var(--top-h) + env(safe-area-inset-top) + 8px);
+  display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px; border-radius: 10px;
+  background: #2c2b28; color: #f3f2ee; box-shadow: var(--shadow-lg);
+  font-size: 14px; white-space: nowrap; animation: pop .14s ease-out;
+}
+.update[hidden] { display: none; }
+.update button { padding: 6px 12px; border-radius: 6px; font-weight: 700; background: var(--accent); color: #1f1f1f; }
+.update button:hover { filter: brightness(1.08); }
+.sync[data-state=stale] { background: var(--accent); opacity: 1; }
+
 /* ---------- app version (hash of public/, set at first sync) ---------- */
 .ver {
   position: fixed; z-index: 21; right: 10px; bottom: 6px;
