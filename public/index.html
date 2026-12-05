@@ -40,6 +40,7 @@
       <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
       <symbol id="i-bookmark-fill" viewBox="0 0 24 24"><path fill="currentColor" d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
       <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4H16a5 5 0 0 0 5-5C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8" r="1" fill="currentColor"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
       <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
       <symbol id="i-unarchive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M12 17v-5M9.5 14.5 12 12l2.5 2.5"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
@@ -97,6 +98,7 @@
       <button id="navFindX" class="nav-find-x" type="button" aria-label="Clear" title="Clear (Esc)" hidden><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <button class="nav-item nav-pinned" type="button" data-view="pinned" title="Pinned notes in every category"><svg class="ic"><use href="#i-pin"/></svg><span class="nav-name">Pinned</span><span class="nav-meta"><span id="navPinnedCount" class="nav-count"></span></span></button>
+    <button class="nav-item nav-reminders" type="button" data-view="reminders" title="Notes with a reminder" hidden><svg class="ic"><use href="#i-bell"/></svg><span class="nav-name">Reminders</span><span class="nav-meta"><span id="navDueCount" class="nav-due" hidden></span></span></button>
     <div id="navStars" class="nav-stars" aria-label="Bookmarked categories" hidden></div>
     </div>
     <div id="navCats" class="nav-cats"></div>
@@ -155,6 +157,7 @@
   <div id="palette" class="palette" hidden></div>
   <div id="sortMenu" class="menu" role="menu" aria-label="Sort" hidden></div>
   <div id="zoomMenu" class="menu" role="dialog" aria-label="Zoom" hidden></div>
+  <div id="remindMenu" class="menu remind-menu" role="dialog" aria-label="Reminder" hidden></div>
   <div id="ver" class="ver" aria-hidden="true"></div>
   <div id="update" class="update" role="status" hidden><span>New version available</span><button id="updateBtn" type="button">Reload</button></div>
   <div id="ptr" class="ptr" aria-hidden="true" hidden><svg class="ic"><use href="#i-restore"/></svg></div>

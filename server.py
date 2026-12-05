@@ -24,6 +24,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import files
+import push
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
 DB_PATH = os.environ.get("MYNOTES_DB", "/data/notes.db")
@@ -108,6 +109,7 @@ db.execute("CREATE INDEX IF NOT EXISTS notes_rev ON notes(rev)")
 db.commit()
 lock = threading.Lock()
 files.init(db, lock, DB_PATH)
+push.init(db, lock)
 FILE_ROUTE = re.compile(r"^/api/files/([^/]+)(/thumb)?$")
 
 
@@ -144,6 +146,7 @@ def sync(changes, since):
                 " updated_at = excluded.updated_at, data = excluded.data",
                 (nid, rev, int(upd), json.dumps(note, separators=(",", ":"))),
             )
+            push.note_written(note)  # reminder index; wakes the scheduler
         files.mark_purged(purged)
         db.commit()
         rows = db.execute(
@@ -291,6 +294,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(sync([], since))
         if url.path == "/api/files":
             return files.handle_list(self)
+        if url.path in ("/api/push/key", "/api/reminders/due"):
+            return push.handle_get(self, url.path, url.query)
         m = FILE_ROUTE.match(url.path)
         if m:
             return files.handle_get(self, m[1], "thumb" if m[2] else "main")
@@ -305,6 +310,8 @@ class Handler(SimpleHTTPRequestHandler):
         files.handle_put(self, m[1], "thumb" if m[2] else "main")
 
     def do_POST(self):
+        if urlparse(self.path).path in ("/api/push/sub", "/api/push/unsub", "/api/push/test"):
+            return push.handle_post(self, urlparse(self.path).path)
         if urlparse(self.path).path != "/api/sync":
             return self.send_json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length") or 0)
@@ -340,4 +347,5 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"Kee+ on :{PORT}, db {DB_PATH}, files {files.FILES_DIR}", flush=True)
     files.start_cleanup()
+    push.start()
     ThreadingHTTPServer(("", PORT), Handler).serve_forever()

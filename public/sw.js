@@ -109,3 +109,47 @@ self.addEventListener('message', e => {
   if (e.data !== 'refresh') return;
   e.waitUntil(update().catch(() => {}).then(() => e.source?.postMessage('refreshed')));
 });
+
+// ---------------------------------------------------------------- reminders
+// The server (push.py) sends an empty push when reminders come due. Ask it
+// what to show: one notification per note (tagged with its id, so a repeat
+// replaces it). Every push must show something, or iOS revokes the
+// permission, hence the fallback.
+self.addEventListener('push', e => {
+  e.waitUntil((async () => {
+    let items = [], test = false;
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      const q = sub ? '?ep=' + encodeURIComponent(sub.endpoint) : '';
+      const res = await fetch(new URL('api/reminders/due' + q, ROOT), { cache: 'no-store' });
+      ({ items = [], test = false } = await res.json());
+    } catch { /* offline: fall back below */ }
+    const shown = await self.registration.getNotifications();
+    const fresh = items.filter(it => !shown.some(n => n.tag === it.id + ':' + it.at));
+    for (const it of fresh) {
+      await self.registration.showNotification(it.title || it.text || 'Kee+ reminder', {
+        body: it.title ? it.text || 'Reminder' : 'Reminder',
+        tag: it.id + ':' + it.at, data: { id: it.id }, icon: 'icon-180.png',
+      });
+    }
+    if (test) await self.registration.showNotification('Kee+', { body: 'Reminder alerts work on this device.', tag: 'test', icon: 'icon-180.png' });
+    if (!fresh.length && !test && !shown.length)
+      await self.registration.showNotification('Kee+ reminder', { body: 'Open Kee+ to see it.', tag: 'generic', icon: 'icon-180.png' });
+  })());
+});
+
+// A tap: focus Kee+ and open the note there, else open it at ./#note=<id>.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const id = e.notification.data && e.notification.data.id;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(c => c.url.startsWith(ROOT));
+    if (win) {
+      await win.focus();
+      if (id) win.postMessage({ open: id });
+      return;
+    }
+    await self.clients.openWindow(id ? ROOT + '#note=' + encodeURIComponent(id) : ROOT);
+  })());
+});

@@ -6,6 +6,17 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-04
 
+- **Reminders.** The bell in a note sets a one-time reminder; when it
+  comes due, every device that turned alerts on gets a Web Push
+  notification (even with Kee+ closed; on iPhone only in the home-screen
+  app), and the open app shows a toast. Cards show the time, a Reminders
+  view lists due, upcoming and done ones. Server: `push.py` (index table,
+  scheduler thread, VAPID signing in pure Python, push routes). Why: owner
+  request. Revert: notes keep their `reminder` field, which older code
+  ignores. Drop `push.py` (and its lines in server.py and the
+  Dockerfile), the reminders section and bell in app.js, and the
+  push/notificationclick handlers in sw.js. Subscribed browsers stop
+  getting pushes once the server stops sending; the tables can stay.
 - **Clear checked items.** The "N checked items" line in a list note has
   a Clear button that deletes the checked items, and headings whose items
   were all checked, with Undo. Why: owner request. Revert: the

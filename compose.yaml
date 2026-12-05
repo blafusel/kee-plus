@@ -15,6 +15,9 @@ services:
       # Host names besides IPs and localhost, e.g. the Tailscale serve name
       # "nas.tail1234.ts.net". Set it in .env (git-ignored).
       MYNOTES_HOSTS: ${MYNOTES_HOSTS:-}
+      # Contact the push services see for reminder alerts (a mailto: or
+      # https: URL). Empty: the project's GitHub page. Set it in .env.
+      MYNOTES_PUSH_SUB: ${MYNOTES_PUSH_SUB:-}
     volumes:
       # SQLite database (notes.db) and attachments (files/). Lives next to
       # the clone on the NAS, ignored by git. Back up the whole folder.

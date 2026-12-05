@@ -211,6 +211,11 @@ again skips what is already there, on any device.
 - Per device: start new notes in the title or the body, text size and
   sidebar spacing, which sidebar entries show, where notifications appear
   and for how long.
+- Reminders: the bell in a note sets a time (later today, this evening,
+  tomorrow morning, next week or any date). When it comes due you get a
+  notification, even with Kee+ closed, on every device that turned alerts
+  on; a Reminders view lists them (due, upcoming, done). See
+  [Reminder alerts](#reminder-alerts).
 - Light and dark mode; installable as a home-screen app (PWA) on iOS and
   Android.
 - No build step, no framework, no dependencies: Python standard library on
@@ -220,8 +225,8 @@ again skips what is already there, on any device.
 
 ### What Keep has and Kee+ doesn't
 
-Reminders, sharing notes with other people, drawings, voice notes, text
-recognition in images, native apps and a login. Kee+ is a single-user app
+Repeating reminders, location reminders, sharing notes with other people,
+drawings, voice notes, text recognition in images, native apps and a login. Kee+ is a single-user app
 for a trusted network.
 
 ## Security
@@ -365,6 +370,34 @@ Environment variables:
 | `MYNOTES_QUOTA_MB` | `4096` | Total attachment storage; uploads are also refused when less than 1 GiB is free |
 | `MYNOTES_FILE_GRACE_DAYS` | `30` | How long a file dropped from a live note is kept |
 | `MYNOTES_PURGE_MINUTES` | `10` | How long the files of a note deleted forever are kept (covers Undo) |
+| `MYNOTES_PUSH_SUB` | the project's GitHub URL | Contact (`mailto:` or `https:` URL) sent to the push services with reminder alerts |
+| `MYNOTES_PUSH_TEST` | unset | `1` also accepts `http://localhost` push endpoints (tests only) |
+
+### Reminder alerts
+
+A reminder reaches a device while Kee+ is closed through Web Push: the
+server keeps the times and, when one comes due, sends a push through the
+browser maker's push service (Apple, Google, Mozilla, Microsoft), and the
+app's service worker shows the notification. Tapping it opens the note.
+Turn it on once per device in Settings › General › Notifications ›
+"Reminder alerts on this device", then "Send a test".
+
+- **iPhone and iPad (iOS 16.4 or later):** only in the home-screen app.
+  Open the HTTPS address in Safari, Share › Add to Home Screen, open Kee+
+  from the Home Screen, then turn alerts on there.
+- **Desktop:** Chrome, Edge, Firefox and Safari. Chrome and Edge deliver
+  while the browser runs, even with no Kee+ tab open.
+- **Needs the HTTPS address** (`tailscale serve`). Over plain HTTP there is
+  no service worker: reminders then show only while Kee+ is open (a toast,
+  and a browser notification if allowed).
+- The NAS needs outbound HTTPS to the push services. Nothing has to be
+  reachable from the internet, and the pushes carry no note text: the
+  service worker fetches what to show from Kee+ itself.
+- The signing key (VAPID) is made on first start and kept in the database.
+  A restored backup keeps it; a fresh database makes a new one, and each
+  device has to turn alerts on again.
+- A reminder fires once at its time. If the server was down for more than
+  a day, older ones don't push but still show as due in the app.
 
 `compose.yaml` publishes container port 8080 on host port 8090 on
 `127.0.0.1`, or on `KEE_BIND` if set. It reads `KEE_BIND` and `MYNOTES_HOSTS`

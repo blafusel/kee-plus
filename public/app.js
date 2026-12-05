@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -613,11 +613,13 @@ const EDITOR_HTML = `
     <button class="icon-btn not-trash" type="button" data-a="kind" aria-label="Show checkboxes" title="Show checkboxes"><svg class="ic"><use href="#i-check"/></svg></button>
     <button class="icon-btn not-trash" type="button" data-a="attach" aria-label="Attach file" title="Attach image or file"><svg class="ic"><use href="#i-clip"/></svg></button>
     <button class="icon-btn not-trash" type="button" data-a="color" aria-label="Category" title="Category"><svg class="ic"><use href="#i-palette"/></svg></button>
+    <button class="icon-btn not-trash ed-bell" type="button" data-a="remind" aria-label="Reminder" title="Reminder"><svg class="ic"><use href="#i-bell"/></svg></button>
     <button class="icon-btn not-trash needs-note" type="button" data-a="archive" aria-label="Archive" title="Archive"><svg class="ic"><use href="#i-archive"/></svg></button>
     <button class="icon-btn not-trash" type="button" data-a="trash" aria-label="Delete" title="Delete"><svg class="ic"><use href="#i-trash"/></svg></button>
     <button class="icon-btn trash-only" type="button" data-a="restore" aria-label="Restore" title="Restore"><svg class="ic"><use href="#i-restore"/></svg></button>
     <button class="icon-btn trash-only" type="button" data-a="purge" aria-label="Delete forever" title="Delete forever"><svg class="ic"><use href="#i-purge"/></svg></button>
     <button class="ed-theme" type="button" data-a="color" hidden></button>
+    <button class="ed-remind not-trash" type="button" data-a="remind" hidden></button>
     <span class="ed-edited"></span>
     <button class="text-btn ed-close" type="button" data-a="close">Close</button>
   </div>`;
@@ -807,6 +809,16 @@ class Editor {
     tag.replaceChildren(...(term ? [catIconEl(term)] : []), text);
     tag.hidden = !text;
     tag.title = tag.ariaLabel = (term ? 'Category: ' : 'Colour: ') + text;
+    // The reminder: a chip after the category, the bell lit while one is set.
+    const rem = $('.ed-remind', this.root), r = d.reminder;
+    rem.hidden = !r;
+    if (r) {
+      rem.replaceChildren(icon('bell'), h('span', null, remindLabel(r)));
+      rem.classList.toggle('due', isDue(r));
+      rem.classList.toggle('is-done', !!r.done);
+      rem.title = rem.ariaLabel = 'Reminder: ' + remindLabel(r, true);
+    }
+    $('.ed-bell', this.root).classList.toggle('on', !!r && !r.done);
     const n = this.id && notes.get(this.id);
     this.edited.textContent = n && this.mode === 'modal' ? 'Edited ' + fmtTime(editedAt(n)) : '';
   }
@@ -1068,7 +1080,11 @@ class Editor {
   onKey(e) {
     const t = e.target;
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return this.done(true); }
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return this.done(false); }
+    if (e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      if (!remindMenu.hidden) return closeRemindMenu(); // the menu first, then the note
+      return this.done(false);
+    }
     if (e.isComposing) return;
 
     // Formatting shortcuts in the note text: Ctrl/Cmd+B, I, U; Ctrl/Cmd+Shift+X
@@ -1243,6 +1259,7 @@ class Editor {
         return;
       }
       case 'color': return openPalette(btn, d, p => this.set(p));
+      case 'remind': return remindMenu.hidden || remindFor !== this ? openRemindMenu(btn, this) : closeRemindMenu();
       case 'quick-list':
         this.start('list');
         this.expand();
@@ -1316,7 +1333,7 @@ const modalEd = new Editor($('#modalEditor'), 'modal');
 let view = readLS(K.view, 'notes');
 // (A stored 'color:<name>' view from before colours were dropped falls back to Notes.)
 if (view === 'import') { view = 'settings'; writeLS(K.setTab, 'import'); } // Import is a Settings tab now
-if (!['notes', 'pinned', 'attachments', 'archive', 'trash', 'settings'].includes(view) && !String(view).startsWith('cat:')) view = 'notes';
+if (!['notes', 'pinned', 'reminders', 'attachments', 'archive', 'trash', 'settings'].includes(view) && !String(view).startsWith('cat:')) view = 'notes';
 const viewCat = () => (view.startsWith('cat:') ? view.slice(4) : null);
 const colorName = c => {
   const u = userColors()[c];
@@ -1552,8 +1569,9 @@ function render() {
     // In a category view, search only that category, in Pinned only pinned
     // notes (archived included, as in the global search); elsewhere search
     // every note outside Trash.
-    if (q) { if (n.trashed || !matches(n, q) || (cat && !inCat(n)) || (view === 'pinned' && !n.pinned)) continue; }
+    if (q) { if (n.trashed || !matches(n, q) || (cat && !inCat(n)) || (view === 'pinned' && !n.pinned) || (view === 'reminders' && !n.reminder)) continue; }
     else if (view === 'notes') { if (n.archived || n.trashed) continue; }
+    else if (view === 'reminders') { if (!n.reminder || n.trashed) continue; } // archived included
     else if (view === 'pinned') { if (!n.pinned || n.archived || n.trashed) continue; } // every category, and none
     else if (cat) { if (n.archived || n.trashed || !inCat(n)) continue; }
     else if (view === 'archive') { if (!n.archived || n.trashed) continue; }
@@ -1573,9 +1591,21 @@ function render() {
   // ('sub', also only with "Sub-categories too"): its own notes first, then
   // one section per sub in Settings order.
   const catSubs = cat !== null && findCategory(cat) && !catParent(findCategory(cat)) ? subsOf(cat) : [];
-  groupByCat = groupCats ? (!cat ? (groupSubs ? 'tree' : 'main') : catSubs.length && groupSubs ? 'sub' : false) : false;
+  const remView = view === 'reminders' && !q;
+  groupByCat = remView ? false : groupCats ? (!cat ? (groupSubs ? 'tree' : 'main') : catSubs.length && groupSubs ? 'sub' : false) : false;
   const pinFirst = ns => ns.filter(n => n.pinned).concat(ns.filter(n => !n.pinned));
-  if (groupByCat === 'sub') {
+  if (remView) {
+    // Reminders: due first (oldest first), then upcoming by time, then done
+    // (latest first). Its own order; the sort menu doesn't apply.
+    const due = [], up = [], done = [];
+    for (const n of list) (n.reminder.done ? done : isDue(n.reminder) ? due : up).push(n);
+    due.sort((a, b) => a.reminder.at - b.reminder.at);
+    up.sort((a, b) => a.reminder.at - b.reminder.at);
+    done.sort((a, b) => b.reminder.at - a.reminder.at);
+    if (due.length) sections.push(['Due', due]);
+    if (up.length) sections.push(['Upcoming', up]);
+    if (done.length) sections.push(['Done', done]);
+  } else if (groupByCat === 'sub') {
     const main = findCategory(cat).term;
     const order = [main, ...orderedCats().filter(c => catSubs.includes(c)).map(c => c.term)];
     const groups = new Map(order.map(t => [t.toLowerCase(), [t, []]]));
@@ -1612,9 +1642,11 @@ function render() {
     }
     if (none.length) sections.push(['No category', pinFirst(none), '']);
   }
-  const where = cat ? catLabel(cat) : view === 'pinned' ? 'Pinned' : '';
+  const where = cat ? catLabel(cat) : view === 'pinned' ? 'Pinned' : view === 'reminders' ? 'Reminders' : '';
   const resultLabel = q && list.length ? `${list.length} result${list.length > 1 ? 's' : ''}${where ? ' in ' + where : ''}` : null;
-  if (groupByCat) {
+  if (remView) {
+    // sections are set above
+  } else if (groupByCat) {
     if (resultLabel) sections.unshift([resultLabel, []]); // a label with no cards above the groups
   } else if (!q && (view === 'notes' || cat)) {
     const pinned = list.filter(n => n.pinned), others = list.filter(n => !n.pinned);
@@ -1636,17 +1668,19 @@ function render() {
   emptyEl.hidden = list.length > 0;
   $('p', emptyEl).textContent = q ? (where ? `No matching notes in "${where}"` : 'No matching notes')
     : cat ? `Notes in "${catLabel(cat)}" appear here`
-    : { notes: 'Notes you add appear here', pinned: 'Pinned notes from every category appear here', settings: '', archive: 'Your archived notes appear here', trash: 'No notes in Trash' }[view];
+    : { notes: 'Notes you add appear here', pinned: 'Pinned notes from every category appear here', reminders: 'Notes with a reminder appear here. Set one with the bell in a note.', settings: '', archive: 'Your archived notes appear here', trash: 'No notes in Trash' }[view];
 
-  $('#viewTitle').textContent = cat !== null ? catLabel(cat) : { notes: 'Kee+', pinned: 'Pinned', settings: 'Kee+', archive: 'Archive', trash: 'Trash' }[view];
+  $('#viewTitle').textContent = cat !== null ? catLabel(cat) : { notes: 'Kee+', pinned: 'Pinned', reminders: 'Reminders', settings: 'Kee+', archive: 'Archive', trash: 'Trash' }[view];
   for (const b of document.querySelectorAll('#sidebar [data-view]')) b.classList.toggle('active', b.dataset.view === view);
   composer.root.hidden = !(view === 'notes' || view === 'pinned' || cat) || !!q;
   $('#trashBar').hidden = view !== 'trash' || !!q || trashCount === 0;
   updateSelBar();
   sortBtn.hidden = zoomBtn.hidden = false;
+  if (view === 'reminders') sortBtn.hidden = true; // its own order
   layout();
   restoreScroll(anchor);
   pumpBoard();
+  queueMicrotask(checkReminders); // sidebar entry and due count follow the data
 }
 
 // The board is built in batches: render() adds the first BATCH cards (more
@@ -1715,7 +1749,8 @@ new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) pumpBoard()
 const cardCache = new Map(); // id -> { sig, el }
 function cardCtx() {
   const s = notes.get(SETTINGS_ID);
-  return [s ? s.updatedAt : 0, groupByCat, viewCat(), mqMouse.matches].join('|');
+  // dueKey: reminder chips change with the due count and the day ("Today").
+  return [s ? s.updatedAt : 0, groupByCat, viewCat(), mqMouse.matches, dueKey].join('|');
 }
 function cardFor(n) {
   const sig = n.updatedAt + '|' + page.ctx;
@@ -1806,7 +1841,10 @@ function card(n) {
   if (docs.length) el.append(cardDocs(docs));
   if (!hasContent(n)) el.append(h('div', { class: 'c-empty' }, 'Empty note'));
   // Archived notes say so (search results, category views); Archive hides it.
-  const tags = [cardTag(n), n.archived && !n.trashed ? h('span', { class: 'c-tag c-arch', title: 'In Archive' }, icon('archive'), h('span', null, 'Archived')) : null].filter(Boolean);
+  const r = !n.trashed && n.reminder;
+  const tags = [cardTag(n),
+    r ? h('span', { class: 'c-tag c-remind' + (isDue(r) ? ' due' : '') + (r.done ? ' is-done' : ''), title: 'Reminder: ' + remindLabel(r, true) }, icon('bell'), h('span', null, remindLabel(r))) : null,
+    n.archived && !n.trashed ? h('span', { class: 'c-tag c-arch', title: 'In Archive' }, icon('archive'), h('span', null, 'Archived')) : null].filter(Boolean);
   el.append(h('div', { class: 'c-foot' }, tags.length ? h('div', { class: 'c-tags' }, tags) : null, h('div', { class: 'c-actions' }, n.trashed
     ? [iconBtn('restore', 'Restore', 'restore'), iconBtn('purge', 'Delete forever', 'purge')]
     : [iconBtn('palette', 'Category', 'color'),
@@ -2190,7 +2228,7 @@ function updateSelBar() {
 // Escape ends select mode wherever focus is. Capture phase: the composer
 // (focused on load on desktop) would otherwise swallow the key.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !selected.size || !modal.hidden || !pal.hidden || !sortMenu.hidden || !zoomMenu.hidden) return;
+  if (e.key !== 'Escape' || !selected.size || !modal.hidden || !pal.hidden || !sortMenu.hidden || !zoomMenu.hidden || !remindMenu.hidden) return;
   e.preventDefault();
   e.stopPropagation();
   clearSel();
@@ -2848,7 +2886,7 @@ applyNavPins();
 // Sidebar entries that can be switched off (per device; by default all on
 // except the shortcuts list).
 // Their views still work (e.g. a stored view, Alt+arrows skip nothing).
-const NAV_PARTS = [['find', 'Find category field'], ['pinned', 'Pinned'], ['bookmarks', 'Bookmarked categories'], ['attachments', 'Attachments'], ['archive', 'Archive'], ['trash', 'Trash'], ['shortcuts', 'Shortcuts list']];
+const NAV_PARTS = [['find', 'Find category field'], ['pinned', 'Pinned'], ['reminders', 'Reminders'], ['bookmarks', 'Bookmarked categories'], ['attachments', 'Attachments'], ['archive', 'Archive'], ['trash', 'Trash'], ['shortcuts', 'Shortcuts list']];
 // Unset: only the shortcuts list is off.
 function navHidden() { const v = readLS(K.navHide, ['shortcuts']); return new Set(Array.isArray(v) ? v : []); }
 function applyNavHide() { const hid = navHidden(); for (const [id] of NAV_PARTS) document.documentElement.classList.toggle('no-nav-' + id, hid.has(id)); }
@@ -3158,6 +3196,7 @@ icoCatList.addEventListener('change', e => {
   render();
 });
 
+const pushSlot = h('div', { class: 'push-slot' });
 const settingsEl = h('section', { class: 'settings' }, setTabBar,
   setPane('general',
   h('p', { class: 'settings-hint set-note' }, 'Everything on this tab is saved on this device only.'),
@@ -3203,7 +3242,8 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
   h('label', { class: 'set-row' }, toastOnBox,
     h('span', null, h('b', null, 'Show notifications'), h('span', { class: 'settings-hint' }, 'Messages like "Note archived" with Undo. When off, Ctrl/⌘+Z still undoes.'))),
   h('div', { class: 'set-toast' }, toastPosSeg,
-    h('label', { class: 'set-range' }, h('span', { class: 'seg-label' }, 'Show for'), toastSecs, toastSecsVal))),
+    h('label', { class: 'set-range' }, h('span', { class: 'seg-label' }, 'Show for'), toastSecs, toastSecsVal)),
+  pushSlot), // reminder alerts: filled in the reminders section
   setPane('categories',
   h('h2', null, 'Categories'),
   h('p', { class: 'settings-hint' }, 'Each main category has its own colour; its sub-categories share it and are told apart by their icon and name. Give a note a category from its palette button. Open a category below to change its colour, icon or place.'),
@@ -3340,6 +3380,7 @@ function catRow(cat, i, all, mains) {
 function renderSettings() {
   if (board.firstChild !== settingsEl || board.childNodes.length !== 1) board.replaceChildren(settingsEl);
   renderImport();
+  renderPushUI(); // the browser's permission may have changed meanwhile
   for (const r of catOrderSeg.querySelectorAll('input')) r.checked = r.value === catOrder();
   catPatternsBox.checked = catPatterns();
   catIconsBox.checked = catIcons();
@@ -3688,6 +3729,233 @@ function undo() {
 }
 $('button', toastEl).addEventListener('click', undo);
 
+// ---------------------------------------------------------------- reminders
+
+// A note's reminder is {at: epoch ms, done?: true}, synced like any field.
+// The server (push.py) fires it as a Web Push to every device that turned
+// alerts on (Settings › General › Notifications); sw.js shows it. The open
+// app also toasts it (checkReminders). One-time only: Done or a new time.
+// Function declarations: Editor.chrome() calls these before this section runs.
+function isDue(r) { return !!r && !r.done && r.at <= Date.now(); }
+function remindLabel(r, long) {
+  const d = new Date(r.at), now = new Date();
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (long) return d.toLocaleString([], { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (r.done ? ' (done)' : '');
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((day - today) / 86_400_000);
+  if (diff === 0) return 'Today ' + time;
+  if (diff === 1) return 'Tomorrow ' + time;
+  if (diff === -1) return 'Yesterday ' + time;
+  if (diff > 1 && diff < 7) return d.toLocaleDateString([], { weekday: 'short' }) + ' ' + time;
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }) + ' ' + time;
+}
+function noteTitle(n) {
+  const t = (n.title || '').trim();
+  if (t) return t;
+  const first = n.kind === 'list' ? (n.items.find(i => !i.done && !i.head && i.text.trim()) || {}).text : (n.body || '').split('\n').find(l => l.trim());
+  return first ? mdPlain(first).trim().slice(0, 80) : 'Note';
+}
+function remindPresets() {
+  const now = new Date(), out = [];
+  // [label, time, what the right side shows]: the label already names the day.
+  const at = (d, hr) => { const x = new Date(d); x.setHours(hr, 0, 0, 0); return x.getTime(); };
+  const time = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const later = new Date(now.getTime() + 3 * 3600_000);
+  later.setMinutes(0, 0, 0);
+  if (later.toDateString() === now.toDateString() && later.getHours() < 22) out.push(['Later today', later.getTime(), time(later)]);
+  if (now.getHours() < 17) out.push(['This evening', at(now, 18), time(at(now, 18))]);
+  const tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  out.push(['Tomorrow morning', at(tm, 9), time(at(tm, 9))]);
+  const nw = new Date(now); nw.setDate(nw.getDate() + ((8 - nw.getDay()) % 7 || 7)); // next Monday
+  out.push(['Next week', at(nw, 9), remindLabel({ at: at(nw, 9) })]);
+  return out;
+}
+const localInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+
+const remindMenu = $('#remindMenu');
+let remindFor = null; // the Editor the menu is open for
+function openRemindMenu(btn, ed) {
+  closeSortMenu(); closeZoomMenu();
+  remindFor = ed;
+  const r = ed.d.reminder;
+  const set = rem => {
+    ed.set({ reminder: rem });
+    closeRemindMenu();
+    if (rem && !rem.done && pushState() !== 'on' && !remindHinted) {
+      remindHinted = true;
+      toast('Reminder set. This device only alerts while Kee+ is open: turn on alerts in Settings › General.');
+    }
+    checkReminders();
+  };
+  const item = (label, sub, fn, cls) => {
+    const b = h('button', { class: 'menu-item rm-item' + (cls ? ' ' + cls : ''), type: 'button' }, h('span', { class: 'rm-l' }, label), sub ? h('span', { class: 'rm-t' }, sub) : null);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const pick = h('input', { type: 'datetime-local', class: 'rm-pick', 'aria-label': 'Date and time' });
+  pick.value = localInput(r && !r.done ? r.at : remindPresets().find(p => p[0] === 'Tomorrow morning')[1]);
+  const setBtn = h('button', { class: 'text-btn rm-set', type: 'button' }, 'Set');
+  setBtn.addEventListener('click', () => { const t = new Date(pick.value).getTime(); if (t) set({ at: t }); });
+  pick.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setBtn.click(); } });
+  remindMenu.replaceChildren(
+    r ? h('div', { class: 'rm-head' + (isDue(r) ? ' due' : '') }, icon('bell'), h('span', null, remindLabel(r, true))) : h('div', { class: 'rm-head' }, icon('bell'), h('span', null, 'Remind me')),
+    ...(isDue(r) ? [
+      item('Done', null, () => set({ ...r, done: true }), 'rm-strong'),
+      item('Snooze 1 hour', null, () => set({ at: Date.now() + 3600_000 })),
+    ] : []),
+    ...remindPresets().map(([label, at, sub]) => item(label, sub, () => set({ at }))),
+    h('div', { class: 'rm-custom' }, pick, setBtn),
+    ...(r ? [item('Remove reminder', null, () => set(null), 'rm-remove')] : []),
+  );
+  remindMenu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // Below the button, else above it (the editor's footer sits at the bottom).
+  const b = btn.getBoundingClientRect(), mh = remindMenu.offsetHeight, mw = remindMenu.offsetWidth;
+  remindMenu.style.right = '';
+  remindMenu.style.left = Math.max(8, Math.min(b.left, innerWidth - mw - 8)) + 'px';
+  remindMenu.style.top = (b.bottom + 6 + mh < innerHeight ? b.bottom + 6 : Math.max(8, b.top - 6 - mh)) + 'px';
+  if (mqMouse.matches) remindMenu.querySelector('.rm-item')?.focus();
+}
+let remindHinted = false;
+function closeRemindMenu() {
+  remindMenu.hidden = true;
+  for (const b of document.querySelectorAll('[data-a=remind][aria-expanded=true]')) b.setAttribute('aria-expanded', 'false');
+  remindFor = null;
+}
+
+// Due reminders in the open app: a toast for each that came due in the last
+// 10 minutes (once per page), the sidebar count, and a notification from the
+// page when this device has no push subscription (push covers the rest).
+const remindToasted = new Set();
+let dueKey = '', remindTimer = 0;
+function checkReminders() {
+  clearTimeout(remindTimer);
+  const now = Date.now();
+  let due = 0, any = false, next = Infinity;
+  const fresh = [];
+  for (const n of notes.values()) {
+    const r = n.reminder;
+    if (!r || n.deleted || n.trashed || isSettings(n)) continue;
+    any = true;
+    if (r.done) continue;
+    if (r.at > now) { next = Math.min(next, r.at); continue; }
+    due++;
+    const k = n.id + ':' + r.at;
+    if (!remindToasted.has(k)) { remindToasted.add(k); if (now - r.at < 10 * 60_000) fresh.push(n); }
+  }
+  const nav = $('#sidebar [data-view=reminders]'), cnt = $('#navDueCount');
+  nav.hidden = !any && view !== 'reminders';
+  cnt.hidden = !due;
+  cnt.textContent = due;
+  cnt.title = `${due} due`;
+  const key = due + '|' + new Date().toDateString(); // card chips: due state and "Today/Tomorrow"
+  if (key !== dueKey) { const first = !dueKey; dueKey = key; if (!first) render(); }
+  for (const n of fresh) {
+    toast('Reminder: ' + noteTitle(n));
+    if (pushState() !== 'on' && 'Notification' in window && Notification.permission === 'granted') {
+      const opts = { body: 'Reminder', tag: n.id + ':' + n.reminder.at, data: { id: n.id } };
+      (navigator.serviceWorker?.ready || Promise.reject()).then(reg => reg.showNotification(noteTitle(n), opts))
+        .catch(() => { try { new Notification(noteTitle(n), opts); } catch { /* not allowed here */ } });
+    }
+  }
+  if (next < Infinity) remindTimer = setTimeout(checkReminders, Math.min(next - now + 50, 60_000));
+}
+
+// Push subscription for this device (Settings › General › Notifications).
+// The id the server gave it is kept in mn.pushSub.
+function pushState() {
+  if (!isSecureContext || !('serviceWorker' in navigator) || document.querySelector('script[src="demo.js"]')) return 'insecure';
+  if (!('PushManager' in window) || !('Notification' in window)) return /iPhone|iPad/.test(navigator.userAgent) ? 'install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  return readLS(K.pushSub, '') && Notification.permission === 'granted' ? 'on' : 'off';
+}
+const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const deviceLabel = () => {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Device';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return br ? `${os} ${br}` : os;
+};
+async function postPush(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mynotes': '1' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+  return data;
+}
+// Subscribe (or refresh an existing subscription) and tell the server.
+async function registerPush() {
+  const reg = await navigator.serviceWorker.ready;
+  const { key } = await (await fetch('api/push/key')).json();
+  const want = b64uBytes(key);
+  let sub = await reg.pushManager.getSubscription();
+  const have = sub && sub.options && sub.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
+  if (sub && (!have || have.length !== want.length || have.some((b, i) => b !== want[i]))) { await sub.unsubscribe(); sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  const { id } = await postPush('api/push/sub', { endpoint: sub.endpoint, label: deviceLabel() });
+  writeLS(K.pushSub, id);
+}
+async function enablePush() {
+  try {
+    // iOS: the permission prompt must come straight from the tap.
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') { await registerPush(); toast('Reminder alerts are on for this device'); }
+  } catch (e) {
+    toast('Could not turn on alerts: ' + e.message);
+  }
+  renderPushUI();
+}
+async function disablePush() {
+  const id = readLS(K.pushSub, '');
+  writeLS(K.pushSub, '');
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+    if (id) await postPush('api/push/unsub', { id });
+  } catch { /* the server forgets it at the next failed push anyway */ }
+  renderPushUI();
+}
+async function testPush() {
+  try { await postPush('api/push/test', { id: readLS(K.pushSub, '') }); toast('Test sent: it should arrive in a few seconds'); }
+  catch (e) { toast('Test failed: ' + e.message); }
+}
+const pushStatus = h('span', { class: 'settings-hint push-status' });
+const pushOnBtn = h('button', { class: 'text-btn push-btn', type: 'button' }, 'Turn on');
+const pushOffBtn = h('button', { class: 'text-btn push-btn', type: 'button' }, 'Turn off');
+const pushTestBtn = h('button', { class: 'text-btn push-btn', type: 'button' }, 'Send a test');
+pushOnBtn.addEventListener('click', enablePush);
+pushOffBtn.addEventListener('click', disablePush);
+pushTestBtn.addEventListener('click', testPush);
+function renderPushUI() {
+  const st = pushState();
+  pushStatus.textContent = {
+    on: 'On: reminders reach this device even when Kee+ is closed.',
+    off: 'Off: this device alerts only while Kee+ is open.',
+    blocked: 'Blocked in the browser’s site settings. Allow notifications for this site, then come back.',
+    install: 'On iPhone and iPad: Share › Add to Home Screen, open Kee+ from the Home Screen, then turn alerts on there.',
+    unsupported: 'This browser can’t receive alerts while Kee+ is closed.',
+    insecure: 'Needs the HTTPS address of Kee+ (tailscale serve). Over plain HTTP, reminders show only while Kee+ is open.',
+  }[st];
+  pushOnBtn.hidden = st !== 'off';
+  pushOffBtn.hidden = pushTestBtn.hidden = st !== 'on';
+}
+pushSlot.append(h('div', { class: 'set-row push-row' },
+  h('span', null, h('b', null, 'Reminder alerts on this device'), pushStatus,
+    h('span', { class: 'push-btns' }, pushOnBtn, pushTestBtn, pushOffBtn))));
+renderPushUI();
+
+// A tap on a reminder notification: sw.js focuses this page and sends the
+// note id, or opens ./#note=<id>.
+function openFromLink() {
+  const m = /^#note=([\w-]+)$/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (notes.has(m[1])) openModal(m[1]);
+}
+navigator.serviceWorker?.addEventListener('message', e => {
+  if (e.data && e.data.open && notes.has(e.data.open)) { if (!modal.hidden) closeModal(); openModal(e.data.open); }
+});
+
 // ---------------------------------------------------------------- chrome
 
 const search = $('#search');
@@ -3906,7 +4174,8 @@ document.addEventListener('click', e => {
   if (!pal.hidden && !path.includes(pal) && !path.some(el => el.dataset && (el.dataset.a === 'color' || el.dataset.act === 'color'))) closePalette();
   if (!sortMenu.hidden && !path.includes(sortMenu) && !path.includes(sortBtn)) closeSortMenu();
   if (!zoomMenu.hidden && !path.includes(zoomMenu) && !path.includes(zoomBtn)) closeZoomMenu();
-  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(toastEl)) composer.done(false);
+  if (!remindMenu.hidden && !path.includes(remindMenu) && !path.some(el => el.dataset && el.dataset.a === 'remind')) closeRemindMenu();
+  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(toastEl)) composer.done(false);
 });
 
 document.addEventListener('keydown', e => {
@@ -3914,6 +4183,7 @@ document.addEventListener('keydown', e => {
     if (!pal.hidden) return closePalette();
     if (!sortMenu.hidden) return closeSortMenu();
     if (!zoomMenu.hidden) return closeZoomMenu();
+    if (!remindMenu.hidden) return closeRemindMenu();
     if (selected.size && modal.hidden) return clearSel();
     if (!modal.hidden) return closeModal();
     if (document.body.classList.contains('side-open')) return $('#scrim').click();
@@ -4061,7 +4331,13 @@ document.addEventListener('touchend', e => {
 
 composer.start();
 purgeOldTrash();
+checkReminders();
 render();
+openFromLink();
+addEventListener('hashchange', openFromLink);
+// Keep this device's push subscription known to the server (it may have
+// dropped it, or the browser may have renewed the endpoint).
+if (pushState() === 'on') registerPush().catch(() => {});
 composer.titleHint();
 if (!mqPhone.matches && matchMedia('(pointer: fine)').matches) (titleFirst ? composer.title : composer.bodyEl).focus();
 sync();

@@ -356,6 +356,19 @@ main {
 .editor[data-themed] .ed-theme:hover { background: color-mix(in srgb, var(--acc) 30%, transparent); }
 .ed-theme .cat-ic { width: 14px; height: 14px; }
 .editor.trashed .ed-theme { pointer-events: none; } /* read-only in Trash */
+/* Reminder: chip after the category; the bell is lit while one is set. */
+.ed-remind {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px 2px 6px; border-radius: 10px;
+  white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.ed-remind:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.ed-remind .ic { width: 13px; height: 13px; }
+.ed-remind.due, .c-remind.due { color: var(--accent-ink); background: var(--accent); }
+.ed-remind.is-done, .card .c-tag.c-remind.is-done { text-decoration: line-through; opacity: .7; }
+.ed-bell.on { color: var(--text); }
+.ed-bell.on .ic { fill: currentColor; }
+.editor.trashed .ed-remind { display: none; }
+@media (max-width: 700px) { .ed-foot .ed-theme { max-width: 30%; } }
 .ed-edited { margin-left: auto; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .ed-quick { display: none; }
 .editor .trash-only { display: none; }
@@ -608,6 +621,28 @@ html:not(.cat-icons-on) .c-tag .cat-ic, html:not(.cat-icons-on) .ed-theme .cat-i
 .card .c-tag.c-arch { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; font-weight: 500; color: var(--text); border: 1px dashed color-mix(in srgb, var(--text) 45%, transparent); background: none; }
 .card .c-tag.c-arch .ic { width: 13px; height: 13px; }
 #board.in-archive .c-arch { display: none; }
+.card .c-tag.c-remind { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; font-weight: 500; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.card .c-tag.c-remind.due { color: var(--accent-ink); background: var(--accent); }
+.card .c-tag.c-remind .ic { width: 13px; height: 13px; }
+/* Reminder menu (editor bell). */
+.remind-menu { width: 300px; max-width: calc(100vw - 16px); }
+.rm-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 10px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.rm-head .ic { width: 16px; height: 16px; flex: none; }
+.rm-head.due { color: var(--text); font-weight: 600; }
+.rm-item { justify-content: space-between; padding-left: 12px; }
+.rm-t { color: var(--muted); font-size: 13px; }
+.rm-strong { font-weight: 600; }
+.rm-remove { color: var(--muted); }
+.rm-custom { display: flex; gap: 6px; align-items: center; padding: 6px 4px 6px 8px; margin-top: 4px; border-top: 1px solid var(--border); }
+.rm-pick { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; color-scheme: light dark; }
+@media (max-width: 700px) { .rm-pick { font-size: 16px; } } /* iOS zooms in on smaller inputs */
+/* Sidebar: due count, shown whatever "Sidebar categories show" says. */
+.nav-due { flex: none; min-width: 18px; padding: 0 6px; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; color: var(--accent-ink); background: var(--accent); }
+body.side-mini .nav-due { position: absolute; top: 2px; right: 6px; min-width: 8px; height: 8px; padding: 0; font-size: 0; }
+.nav-reminders { position: relative; }
+.push-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.push-btns .push-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.push-row { cursor: default; }
 .card:hover .c-tags, .card:focus-within .c-tags { opacity: 0; pointer-events: none; }
 body.selecting .card .c-tags { opacity: 1; } /* actions stay hidden while selecting */
 .c-actions { position: relative; z-index: 1; display: flex; margin: 4px -8px -4px; opacity: 0; transition: opacity .12s; }
@@ -770,6 +805,7 @@ body.selecting .card .c-tags { opacity: 1; } /* actions stay hidden while select
 /* Sidebar entries switched off in Settings (NAV_PARTS). */
 html.no-nav-find #navFind, html.no-nav-find .find-key,
 html.no-nav-pinned #sidebar [data-view="pinned"],
+html.no-nav-reminders #sidebar [data-view="reminders"],
 html.no-nav-bookmarks #navStars,
 html.no-nav-attachments #sidebar [data-view="attachments"],
 html.no-nav-archive #sidebar [data-view="archive"],
