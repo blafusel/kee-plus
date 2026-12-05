@@ -396,6 +396,13 @@ Turn it on once per device in Settings › General › Notifications ›
 - The signing key (VAPID) is made on first start and kept in the database.
   A restored backup keeps it; a fresh database makes a new one, and each
   device has to turn alerts on again.
+- **Test sent, nothing shows?** Run
+  `(await navigator.serviceWorker.ready).getNotifications()` in the
+  browser console on the Kee+ tab. If the notification is listed, Kee+
+  delivered it and the desktop hides it: check Do Not Disturb and the
+  browser's entry in the system notification settings. On Linux, Firefox's
+  `about:config` `alerts.useSystemBackend` = `false` makes Firefox draw
+  its own popups.
 - A reminder fires once at its time. If the server was down for more than
   a day, older ones don't push but still show as due in the app.
 

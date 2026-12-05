@@ -3885,7 +3885,10 @@ async function postPush(path, body) {
 }
 // Subscribe (or refresh an existing subscription) and tell the server.
 async function registerPush() {
-  const reg = await navigator.serviceWorker.ready;
+  // No worker ever gets ready in a private window, or in Firefox set to
+  // delete site data on close: say so instead of waiting forever.
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error(
+    'the browser runs no service worker for Kee+ (private window, or site data deleted on close?)')), 10000))]);
   const { key } = await (await fetch('api/push/key')).json();
   const want = b64uBytes(key);
   let sub = await reg.pushManager.getSubscription();

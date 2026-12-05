@@ -6,6 +6,11 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-04
 
+- **Turn on alerts gives up after 10 s.** Without a service worker (a
+  private window, or Firefox deleting site data on close) "Turn on" waited
+  forever; it now says why. Why: found while debugging Firefox alerts on
+  Linux (the cause there was the desktop not showing Firefox's
+  notifications). Revert: the `Promise.race` in `registerPush()`.
 - **Reminders.** The bell in a note sets a one-time reminder; when it
   comes due, every device that turned alerts on gets a Web Push
   notification (even with Kee+ closed; on iPhone only in the home-screen
