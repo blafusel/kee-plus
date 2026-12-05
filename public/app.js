@@ -3994,11 +3994,36 @@ function openFromLink() {
   const m = /^#note=([\w-]+)$/.exec(location.hash);
   if (!m) return;
   history.replaceState(history.state, '', location.pathname + location.search);
-  if (notes.has(m[1])) openModal(m[1]);
+  openReminded(m[1]);
 }
 navigator.serviceWorker?.addEventListener('message', e => {
-  if (e.data && e.data.open && notes.has(e.data.open)) { if (!modal.hidden) closeModal(); openModal(e.data.open); }
+  if (e.data && e.data.open) openReminded(String(e.data.open));
 });
+// Open the note a reminder points at. With the editor already open (another
+// note, or a new-note draft) the note is swapped in place: closeModal() goes
+// through history.back(), and its late popstate closed the note just opened.
+// A note this device hasn't synced yet opens after the next sync.
+let remindOpen = null;
+function openReminded(id) {
+  if (!notes.has(id)) {
+    remindOpen = id;
+    syncNow().then(() => { if (remindOpen === id && notes.has(id)) { remindOpen = null; openReminded(id); } });
+    return;
+  }
+  remindOpen = null;
+  const n = notes.get(id);
+  if (n.deleted || isSettings(n)) return;
+  if (modal.hidden) return openModal(id);
+  if (modalEd.id === id) return;
+  closePalette();
+  closeRemindMenu();
+  if (modal.contains(document.activeElement)) document.activeElement.blur();
+  modalEd.close(); // an emptied draft is dropped, as on any close
+  modalEd.load(id);
+  modalEd.sizeAll();
+  if (!mqPhone.matches && !modalEd.d.trashed) modalEd.focusMain();
+  scheduleRender(0);
+}
 
 // ---------------------------------------------------------------- chrome
 
