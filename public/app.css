@@ -692,6 +692,21 @@ body.selecting .card .c-tags { opacity: 1; } /* actions stay hidden while select
 .vw-btn:hover { background: rgba(0, 0, 0, .6); }
 .vw-back { left: calc(8px + env(safe-area-inset-left)); }
 .vw-close { right: calc(8px + env(safe-area-inset-right)); }
+/* Several images: previous/next at the sides, a counter at the bottom. */
+.viewer img { max-height: calc(100% - 64px); }
+.vw-open { right: calc(60px + env(safe-area-inset-right)); }
+.vw-prev, .vw-next { top: 50%; transform: translateY(-50%); width: 48px; height: 48px; }
+.vw-prev { left: calc(8px + env(safe-area-inset-left)); }
+.vw-next { right: calc(8px + env(safe-area-inset-right)); }
+.vw-prev:disabled, .vw-next:disabled { opacity: .3; cursor: default; }
+.vw-prev:disabled:hover, .vw-next:disabled:hover { background: rgba(0, 0, 0, .45); }
+.vw-count {
+  position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  padding: 4px 12px; border-radius: 12px; font-size: 14px; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, .45);
+}
+.viewer.single .vw-prev, .viewer.single .vw-next, .viewer.single .vw-count { display: none; }
+.viewer.single img { max-height: 100%; }
+@media (max-width: 700px) { .vw-open { display: none; } } /* phones: the home-screen app opens tabs without UI */
 .modal { position: fixed; inset: 0; z-index: 50; display: grid; justify-items: center; align-items: start; padding: 10vh 16px 16px; }
 .modal-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); animation: fade .12s ease-out; }
 /* Desktop: the top bar (search included) stays above an open note; a press

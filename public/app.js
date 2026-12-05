@@ -1224,7 +1224,10 @@ class Editor {
     const tile = e.target.closest('.ef');
     if (!btn && tile && tile.dataset.fid) {
       const f = this.d.files.find(x => x.id === tile.dataset.fid);
-      if (f) (mqPhone.matches && isImage(f) ? openViewer(f) : open(fileUrl(f), '_blank', 'noopener'));
+      if (!f) return;
+      if (!isImage(f)) return open(fileUrl(f), '_blank', 'noopener'); // PDFs: a tab, as before
+      const imgs = this.d.files.filter(isImage);
+      openViewer(imgs, imgs.indexOf(f));
       return;
     }
     if (!btn) {
@@ -2587,18 +2590,52 @@ function finishModal() {
   render();
 }
 
-// Image viewer (phones): a full-screen image over the note, with Back (to the
-// note) and Close (the note too). It has its own history entry on top of the
-// modal's, so the back gesture closes it first. A new tab would open without
-// any UI in the home-screen app.
+// Image viewer (every device): a full-screen image over the note, with Back
+// (to the note) and Close (the note too). It steps through the note's
+// images: arrows at the sides, ←/→ (Home/End), a swipe on touch, a counter
+// at the bottom; no wrap-around. Desktop also has "Open original" (a tab,
+// for zoom and download). It has one history entry on top of the modal's,
+// whatever the stepping, so the back gesture closes it first. Images used to
+// open in a new tab each on desktop; on phones a tab opens without any UI in
+// the home-screen app.
 const viewer = $('#viewer'), viewerImg = $('#viewerImg');
 let viewerThenNote = false; // Close: the note goes too
-function openViewer(f) {
-  viewerImg.src = fileUrl(f);
-  viewerImg.alt = f.name;
+let vw = null; // {list, i}: the note's images and the one shown
+function openViewer(list, i) {
+  vw = { list, i: Math.max(0, i) };
+  viewer.classList.toggle('single', list.length < 2);
+  showAt(vw.i);
   viewer.hidden = false;
   history.pushState({ viewer: true }, '');
 }
+function showAt(i) {
+  if (!vw || i < 0 || i >= vw.list.length) return;
+  vw.i = i;
+  const f = vw.list[i];
+  viewerImg.src = fileUrl(f);
+  viewerImg.alt = f.name;
+  $('#viewerCount').textContent = `${i + 1} / ${vw.list.length}`;
+  $('#viewerPrev').disabled = i === 0;
+  $('#viewerNext').disabled = i === vw.list.length - 1;
+  for (const j of [i - 1, i + 1]) if (vw.list[j]) new Image().src = fileUrl(vw.list[j]); // instant next step
+}
+const stepViewer = d => vw && showAt(vw.i + d);
+$('#viewerPrev').addEventListener('click', () => stepViewer(-1));
+$('#viewerNext').addEventListener('click', () => stepViewer(1));
+$('#viewerOpen').addEventListener('click', () => { if (vw) open(fileUrl(vw.list[vw.i]), '_blank', 'noopener'); });
+// A click on the black around the image: back to the note.
+viewer.addEventListener('click', e => { if (e.target === viewer) closeViewer(); });
+// Touch: a horizontal swipe steps (decided at touchend, like the sidebar's).
+let vwTouch = null;
+viewer.addEventListener('touchstart', e => {
+  vwTouch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+viewer.addEventListener('touchend', e => {
+  if (!vwTouch || e.touches.length) return void (vwTouch = null);
+  const t = e.changedTouches[0], dx = t.clientX - vwTouch.x, dy = t.clientY - vwTouch.y;
+  vwTouch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) stepViewer(dx < 0 ? 1 : -1);
+});
 function closeViewer(thenNote = false) {
   if (viewer.hidden) return;
   viewerThenNote = thenNote;
@@ -2611,12 +2648,16 @@ function closeViewer(thenNote = false) {
 function finishViewer() {
   viewer.hidden = true;
   viewerImg.removeAttribute('src');
+  vw = null;
   if (viewerThenNote) { viewerThenNote = false; history.state && history.state.editor ? closeModal() : finishModal(); }
 }
 $('#viewerBack').addEventListener('click', () => closeViewer());
 $('#viewerClose').addEventListener('click', () => closeViewer(true));
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !viewer.hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeViewer(); }
+  if (viewer.hidden) return;
+  const k = { Escape: () => closeViewer(), ArrowLeft: () => stepViewer(-1), ArrowRight: () => stepViewer(1),
+    Home: () => vw && showAt(0), End: () => vw && showAt(vw.list.length - 1) }[e.key];
+  if (k) { e.preventDefault(); e.stopImmediatePropagation(); k(); }
 }, true);
 
 addEventListener('popstate', () => {
@@ -4178,7 +4219,7 @@ document.addEventListener('click', e => {
   if (!sortMenu.hidden && !path.includes(sortMenu) && !path.includes(sortBtn)) closeSortMenu();
   if (!zoomMenu.hidden && !path.includes(zoomMenu) && !path.includes(zoomBtn)) closeZoomMenu();
   if (!remindMenu.hidden && !path.includes(remindMenu) && !path.some(el => el.dataset && el.dataset.a === 'remind')) closeRemindMenu();
-  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(toastEl)) composer.done(false);
+  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl)) composer.done(false);
 });
 
 document.addEventListener('keydown', e => {

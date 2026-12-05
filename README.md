@@ -35,9 +35,11 @@ the system setting.
 | Grouping | – | By category and sub-category, foldable sections |
 | Formatting | Basic rich text (bold, italic, underline, headings) | Bold, italic, underline, strikethrough, two headings; rich-text or Markdown editor, keyboard shortcuts |
 | Card size | Grid or list | Zoom slider from small to large cards (1–3 columns on phones) |
-| Attachments | Images and drawings | Images and PDFs, plus an Attachments gallery |
+| Attachments | Images and drawings | Images and PDFs, an Attachments gallery, and a full-screen viewer that steps through a note's images |
+| Reminders | One-time, repeating and location reminders | One-time reminders with a push notification on every device that turned alerts on, and a Reminders view |
 | Quick capture | Click, type, click away | On desktop the composer has focus on load; Ctrl+Enter saves and starts the next note |
 | Keyboard | A few shortcuts | A key per category (1–9, 0, then letters), Alt+↑/↓ through categories, Ctrl+Z undoes any delete |
+| Checklists | Checked items move to the bottom | Also headings that group items, drag to reorder, and Clear for all checked items at once |
 | Selection | Select notes one by one | Also drag a box around notes with the mouse |
 | Moving over | – | Import a Google Takeout export: images, lists, colours, pins, labels and dates |
 
@@ -161,7 +163,8 @@ Ctrl/⌘+Shift+1 on it, or use Heading under the list. Drag an item by its
 handle to move it under another heading; a heading's handle moves it with
 its items. Checked items collect at the bottom, still grouped under their
 headings, and go back under their heading when unchecked; a heading whose items are all checked
-hides until one is unchecked again. Switch this off per device in Settings ›
+hides until one is unchecked again. Clear, on the "checked items" line, deletes
+every checked item at once (Undo brings them back). Switch this off per device in Settings ›
 General › "Headings in lists" (on by default); existing headings stay.
 The first letter typed in a list item becomes a capital; switch it off
 with "Capital first letter in list items" in the same place.
@@ -203,9 +206,13 @@ again skips what is already there, on any device.
   instead of a confirm dialog.
 - Offline first: the app renders from a local copy and syncs in the
   background, so it opens instantly and keeps working without a connection.
-  Changes sync between devices; the newest edit of a note wins.
+  Over HTTPS a service worker keeps the app itself on the device, so the
+  home-screen app also starts at once after iOS has closed it, and a new
+  version installs in the background.  Changes sync between devices; the newest edit of a note wins.
 - Paste, drop or pick images and PDFs. Images are shrunk in the browser
-  before upload. The Attachments view shows them all as a gallery.
+  before upload. The Attachments view shows them all as a gallery. An image
+  in a note opens full screen inside the app; with several, step through
+  them with the arrows, ←/→ or a swipe.
 - Links in titles, text and checklists are clickable, LAN addresses like
   `http://nas:5000` included.
 - Per device: start new notes in the title or the body, text size and
@@ -220,6 +227,11 @@ again skips what is already there, on any device.
   Android.
 - No build step, no framework, no dependencies: Python standard library on
   the server, vanilla JS in the browser.
+
+<p>
+  <img src="docs/screenshots/reminder-desktop.png" width="49%" alt="A packing list with a reminder for tomorrow 9:00: the bell menu with presets and a date field, and Clear on the checked items">
+  <img src="docs/screenshots/viewer-desktop.png" width="49%" alt="The image viewer showing the first of a note's two images, with previous and next arrows and a 1 / 2 counter">
+</p>
 
 ![Attachments gallery](docs/screenshots/attachments-desktop.png)
 

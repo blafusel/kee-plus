@@ -182,6 +182,25 @@ async function screenshots(cdp) {
   await evaluate(cdp, `icoFind.value = ''; showSetTab('import'); scrollTo(0, 0)`);
   await shot(cdp, 'import-desktop.png', { x: 0, y: 0, width: 1280, height: 720 });
   await evaluate(cdp, `showSetTab('general')`);
+
+  // A reminder on a checklist: the bell's menu, and Clear on the checked items.
+  await setup(cdp, DESKTOP);
+  await evaluate(cdp, `openModal(${noteId('Packing list')})`);
+  await evaluate(cdp, `(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
+    modalEd.set({ reminder: { at: +d } }); openRemindMenu(document.querySelector('#modal .ed-bell'), modalEd); })()`);
+  await blur(cdp);
+  await shot(cdp, 'reminder-desktop.png');
+  await evaluate(cdp, `closeRemindMenu(); modalEd.set({ reminder: null }); closeModal()`);
+
+  // The image viewer on a note with two images, stepping with the arrows.
+  const lisbon = noteId('Lisbon in May'), hike = noteId('Hike: Ridge loop');
+  await evaluate(cdp, `updateNote(${lisbon}, { files: [...notes.get(${lisbon}).files, ...notes.get(${hike}).files] }); openModal(${lisbon})`);
+  await evaluate(cdp, `document.querySelector('#modal .ef').click()`);
+  await waitFor(cdp, `!viewer.hidden && viewerImg.complete && viewerImg.naturalWidth > 0`);
+  await shot(cdp, 'viewer-desktop.png');
+  await evaluate(cdp, `closeViewer(true)`);
+  await sleep(300);
+  await evaluate(cdp, `updateNote(${lisbon}, { files: notes.get(${lisbon}).files.slice(0, 1) })`);
 }
 
 // --- GIFs -------------------------------------------------------------------

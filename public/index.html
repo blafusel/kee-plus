@@ -55,6 +55,9 @@
       <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 6h10M4 12h7M4 18h4M17 5v14M14 16l3 3 3-3"/></symbol>
       <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
       <symbol id="i-chev-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+      <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+      <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
       <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
       <symbol id="i-zoom" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
       <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
@@ -152,6 +155,10 @@
     <img id="viewerImg" alt="">
     <button class="icon-btn vw-btn vw-back" id="viewerBack" type="button" aria-label="Back to note" title="Back"><svg class="ic"><use href="#i-back"/></svg></button>
     <button class="icon-btn vw-btn vw-close" id="viewerClose" type="button" aria-label="Close note" title="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+    <button class="icon-btn vw-btn vw-open" id="viewerOpen" type="button" aria-label="Open the original in a new tab" title="Open original"><svg class="ic"><use href="#i-external"/></svg></button>
+    <button class="icon-btn vw-btn vw-prev" id="viewerPrev" type="button" aria-label="Previous image" title="Previous (←)"><svg class="ic"><use href="#i-chev-left"/></svg></button>
+    <button class="icon-btn vw-btn vw-next" id="viewerNext" type="button" aria-label="Next image" title="Next (→)"><svg class="ic"><use href="#i-chev-right"/></svg></button>
+    <div class="vw-count" id="viewerCount" aria-live="polite"></div>
   </div>
 
   <div id="palette" class="palette" hidden></div>

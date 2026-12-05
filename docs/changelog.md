@@ -6,6 +6,20 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-04
 
+- **README and screenshots refreshed.** New shots of a reminder on a
+  checklist (`reminder-desktop.png`) and the image viewer
+  (`viewer-desktop.png`), taken by `tools/screenshots.mjs`; the others
+  regenerated. The Keep comparison gains Reminders and Checklists rows;
+  Clear and the app-shell service worker are described. Why: owner
+  request before the GitHub release.
+
+- **Image viewer steps through a note's images, on desktop too.** An
+  image in a note opens in the in-app full-screen viewer on every device
+  (desktop used to open a new tab per image), with previous/next arrows,
+  ←/→ and Home/End, a swipe on touch and a "2 / 5" counter. Desktop has
+  "Open original" for a tab. PDFs still open in a tab. Why: owner request.
+  Revert: `openViewer`/`showAt` and the image branch of `Editor.onClick`
+  in app.js, the new `#viewer` buttons in index.html, the `.vw-*` rules.
 - **Turn on alerts gives up after 10 s.** Without a service worker (a
   private window, or Firefox deleting site data on close) "Turn on" waited
   forever; it now says why. Why: found while debugging Firefox alerts on
