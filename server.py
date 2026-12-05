@@ -90,6 +90,11 @@ def app_version():
 
 
 APP_V = app_version()
+# index.html carries the version it belongs to (<meta name="app-v">, filled in
+# when served). A page served from the service worker's cache knows which
+# code it runs, so its first sync after a deploy already sees the mismatch.
+INDEX_PATH = os.path.join(ROOT, "index.html")
+APP_V_META = b'<meta name="app-v" content="">'
 
 os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
 db = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -203,6 +208,8 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.translate_path(self.path)
         if os.path.isdir(path) and urlparse(self.path).path.endswith("/"):
             path = os.path.join(path, "index.html")
+        if path == INDEX_PATH:
+            return self.send_index()
         if not (path.endswith(GZIP_TYPES) and os.path.isfile(path) and self.accepts_gzip()):
             return super().send_head()
         st = os.stat(path)
@@ -229,6 +236,32 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+        self.end_headers()
+        return io.BytesIO(body)
+
+    def send_index(self):
+        """index.html with APP_V filled into its app-v meta. Its validator is
+        the version (ETag), not the file's mtime: a deploy that changes only
+        app.js must still change the page."""
+        gz = self.accepts_gzip()
+        etag = f'"{APP_V}{"-gz" if gz else ""}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            return None
+        with open(INDEX_PATH, "rb") as f:
+            body = f.read().replace(APP_V_META, f'<meta name="app-v" content="{APP_V}">'.encode(), 1)
+        if gz:
+            body = gzip.compress(body, 9, mtime=0)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("ETag", etag)
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         return io.BytesIO(body)
 
@@ -282,10 +315,16 @@ class Handler(SimpleHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length) or b"{}")
             changes = payload.get("changes") or []
             since = int(payload.get("since") or 0)
+            client_v = payload.get("v")
             if not isinstance(changes, list):
                 raise ValueError
         except (ValueError, AttributeError, TypeError):
             return self.send_json({"error": "bad request"}, 400)
+        if client_v and client_v != APP_V:
+            # Old code after a deploy (e.g. a page from the service worker's
+            # cache): store nothing. The client keeps its edits dirty and
+            # sends them again after it reloads into the new code.
+            return self.send_json({"rev": since, "v": APP_V, "notes": [], "refused": True})
         self.send_json(sync(changes, since))
 
     def log_request(self, code="-", size="-"):

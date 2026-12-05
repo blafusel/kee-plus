@@ -381,7 +381,11 @@ function purgeOldTrash() {
 // ---------------------------------------------------------------- sync
 
 let syncing = false, syncAgain = false, syncTimer = 0, retries = 0;
-let bootV = null; // server's app version at our first sync; a change means a deploy
+// The app version this code belongs to: from index.html's app-v meta (the
+// server fills it in), else (the demo) the server's version at our first
+// sync. A sync that reports another version means a deploy.
+let bootV = document.querySelector('meta[name="app-v"]')?.content || null;
+let firstSync = true;
 // A deploy changed public/: this page runs old code. It stops syncing (edits
 // stay dirty in localStorage, and the new code sends them after the reload),
 // so old code never writes to the server again, and offers a Reload button.
@@ -391,7 +395,21 @@ function showUpdate() {
   setSync('stale');
   $('#update').hidden = false;
 }
-function reloadApp() { persistNow(); location.reload(); }
+// The service worker serves the cached page: let it finish fetching the new
+// version first (sw.js 'refresh'), or the reload would run the old code again.
+async function reloadApp() {
+  persistNow();
+  $('#updateBtn').disabled = true;
+  const sw = navigator.serviceWorker?.controller;
+  if (sw) await new Promise(done => {
+    const t = setTimeout(done, 10000);
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data === 'refreshed') { clearTimeout(t); done(); }
+    });
+    sw.postMessage('refresh');
+  });
+  location.reload();
+}
 
 function scheduleSync(ms = 500) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms); }
 
@@ -407,10 +425,27 @@ async function sync() {
     const res = await fetch('api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ since: rev, changes: sent }),
+      body: JSON.stringify({ since: rev, changes: sent, v: bootV }),
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
+    const wasFirst = firstSync;
+    firstSync = false;
+    // New code was deployed (the server refused our changes, which stay
+    // dirty): stop syncing. Right after launch (a page from the service
+    // worker's cache) with nothing being edited, just reload into the new
+    // code; otherwise offer a reload (showUpdate).
+    if (bootV && data.v && data.v !== bootV) {
+      persistNow();
+      let auto = wasFirst && !dirty.size && modal.hidden && !composer.expanded;
+      try { // at most once a minute, so a failing update can't loop
+        if (auto && Date.now() - (+sessionStorage.getItem('mn.autoReload') || 0) < 60000) auto = false;
+        if (auto) sessionStorage.setItem('mn.autoReload', Date.now());
+      } catch { auto = false; }
+      if (auto) { stale = true; reloadApp(); }
+      else showUpdate();
+      return;
+    }
     // Only clear what did not change again while the request was in flight.
     for (const n of sent) if (notes.get(n.id)?.updatedAt === n.updatedAt) dirty.delete(n.id);
     let changed = false;
@@ -425,16 +460,8 @@ async function sync() {
     rev = data.rev;
     retries = 0;
     persist();
-    // New code was deployed: stop syncing and offer a reload (showUpdate).
-    if (bootV === null) {
-      bootV = data.v;
-      if (bootV) $('#ver').textContent = 'v ' + bootV;
-    } else if (data.v && data.v !== bootV) {
-      persistNow();
-      if (changed) render();
-      showUpdate();
-      return;
-    }
+    if (bootV === null && data.v) bootV = data.v; // the demo: no app-v meta
+    if (bootV) $('#ver').textContent = 'v ' + bootV;
     if (changed) {
       render();
       modalEd.refreshFromStore();
@@ -462,7 +489,7 @@ function flush() {
   persistNow();
   if (stale || !dirty.size || !navigator.sendBeacon) return;
   const changes = [...dirty].map(id => notes.get(id)).filter(Boolean);
-  navigator.sendBeacon('api/sync', JSON.stringify({ since: rev, changes }));
+  navigator.sendBeacon('api/sync', JSON.stringify({ since: rev, changes, v: bootV }));
 }
 
 // ---------------------------------------------------------------- dom helpers
@@ -3916,6 +3943,11 @@ addEventListener('pagehide', flush);
 $('#updateBtn').addEventListener('click', reloadApp);
 addEventListener('online', () => sync());
 setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 30000);
+
+// App shell cache (sw.js): a relaunch draws without waiting for the network.
+// Secure contexts only; the demo has its own worker at the same URL.
+if ('serviceWorker' in navigator && isSecureContext && !document.querySelector('script[src="demo.js"]'))
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
 
 // ---------------------------------------------------------------- pull to refresh
 

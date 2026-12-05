@@ -4,6 +4,21 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-04
+
+- **Instant relaunch (app-shell service worker).** Over HTTPS (tailscale
+  serve) a service worker (`public/sw.js`) serves the page and its files
+  from a cache and updates them in the background, so a relaunch after iOS
+  killed the app draws at once, even offline. `index.html` now carries its
+  version (`app-v` meta); the server refuses sync writes from a page whose
+  version differs, and the first launch after a deploy reloads itself.
+  Why: a long dark screen when returning to the app on the phone. Revert:
+  **don't just delete `sw.js`**: an installed worker whose script 404s
+  keeps serving its cache. Replace `public/sw.js` with a worker that
+  deletes its caches and unregisters (`self.registration.unregister()`
+  in `activate`), deploy, then remove the registration from app.js later.
+  The `v` check in `do_POST` and the `app-v` meta can stay.
+
 ## 2026-12-02
 
 - **Gzip.** The server gzips the app's text files and JSON responses over

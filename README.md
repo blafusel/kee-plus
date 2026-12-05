@@ -432,9 +432,12 @@ another port:
 - **No rollback past the attachments release.** An older build treats
   image-only notes as empty and deletes them when they are opened and
   closed. Fix forward instead.
-- **No service worker.** Served over plain HTTP the page is not a secure
-  context; behind `tailscale serve` it is, but the app doesn't use one yet. The local copy in
-  `localStorage` still gives an instant start.
+- **App shell cache over HTTPS only.** Behind `tailscale serve` (or on
+  `localhost`) a service worker (`public/sw.js`) serves the app's files
+  from a cache, so a relaunch draws at once, even offline, and updates in
+  the background. Over plain HTTP the page is not a secure context: no
+  service worker, and every launch waits for the files to be revalidated.
+  After a deploy, the first launch reloads itself once into the new code.
 
 ## Screenshots and demo data
 
