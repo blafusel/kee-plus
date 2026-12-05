@@ -6,6 +6,11 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-04
 
+- **Clear checked items.** The "N checked items" line in a list note has
+  a Clear button that deletes the checked items, and headings whose items
+  were all checked, with Undo. Why: owner request. Revert: the
+  `cleardone` case and the `.li-clear` button in app.js, its rules in
+  app.css.
 - **Instant relaunch (app-shell service worker).** Over HTTPS (tailscale
   serve) a service worker (`public/sw.js`) serves the page and its files
   from a cache and updates them in the background, so a relaunch after iOS

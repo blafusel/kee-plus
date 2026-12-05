@@ -925,7 +925,9 @@ class Editor {
       ro ? '' : h('div', { class: 'li li-add' }, icon('plus'),
         h('textarea', { class: 'li-addtext', rows: '1', placeholder: 'List item', 'aria-label': 'New list item', enterkeyhint: 'next' }),
         listHeads ? h('button', { class: 'li-addhead', type: 'button', 'data-a': 'addhead', title: 'Add a heading to group the items below it (or type # at the start of an item)' }, icon('plus'), 'Heading') : null),
-      done.length ? h('div', { class: 'li-sep' }, `${done.length} checked item${done.length > 1 ? 's' : ''}`) : '',
+      done.length ? h('div', { class: 'li-sep' },
+        h('span', {}, `${done.length} checked item${done.length > 1 ? 's' : ''}`),
+        ro ? null : h('button', { class: 'li-clear', type: 'button', 'data-a': 'cleardone', title: 'Delete the checked items (Undo brings them back)' }, 'Clear')) : '',
       ...doneRows(),
     );
     for (const ta of L.querySelectorAll('textarea')) autosize(ta);
@@ -1250,6 +1252,20 @@ class Editor {
         this.d.items.push(fresh);
         this.setItems();
         return this.renderList(fresh.id);
+      }
+      case 'cleardone': {
+        // Checked items go, and so do the headings whose items were all
+        // checked (hidden now; they would come back empty).
+        const prev = d.items, gone = doneHeads(prev);
+        const n = prev.filter(i => i.done).length;
+        this.d.items = prev.filter(i => !i.done && !gone.has(i.id));
+        this.setItems();
+        this.renderList();
+        if (id) toast(`${n} checked item${n > 1 ? 's' : ''} cleared`, () => {
+          updateNote(id, { items: prev });
+          for (const ed of [composer, modalEd]) if (ed.id === id) ed.load(id);
+        });
+        return;
       }
       case 'del': {
         const row = btn.closest('.li'), rows = [...this.list.querySelectorAll('.li-text, .li-addtext')];
