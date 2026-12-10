@@ -16,6 +16,8 @@ or in a desktop browser.
 app with made-up notes, running entirely in your browser. Nothing you type
 leaves your device; Reset starts over.
 
+Questions? See the [FAQ](docs/faq.md).
+
 ![Notes on the desktop](docs/screenshots/notes-desktop.png)
 
 ![Typing a note and saving it with Ctrl+Enter](docs/screenshots/demo.gif)

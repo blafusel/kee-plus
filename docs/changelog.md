@@ -4,6 +4,13 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-10
+
+- **FAQ.** `docs/faq.md`, linked from the top of the README: setup,
+  categories, images, reminders, sync, data and limits. Why: owner
+  request. Kept in the repo, not a GitHub wiki, so it is versioned with
+  the code, mirrored on Gitea and covered by the publish scan.
+
 ## 2026-12-04
 
 - **README and screenshots refreshed.** New shots of a reminder on a
