@@ -4256,6 +4256,8 @@ document.addEventListener('keydown', e => {
     if (selected.size && modal.hidden) return clearSel();
     if (!modal.hidden) return closeModal();
     if (document.body.classList.contains('side-open')) return $('#scrim').click();
+    // No note open: Escape empties the search, like its x button.
+    if (query) return clearSearch();
     return;
   }
   // Alt+Up/Down: previous/next category in sidebar order (Notes first), subs

@@ -4,6 +4,14 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-13
+
+- **Escape empties the search** when no note, menu or palette is open,
+  like the search box's x, wherever the focus is (before, only with the
+  focus in the box). In a category view the view stays. Why: owner
+  request. Revert: the `if (query) return clearSearch()` line in the
+  global keydown handler in app.js.
+
 ## 2026-12-10
 
 - **FAQ.** `docs/faq.md`, linked from the top of the README: setup,

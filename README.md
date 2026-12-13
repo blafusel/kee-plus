@@ -181,7 +181,7 @@ type, then Ctrl+Enter saves and starts the next note. Every category has a
 key (1–9 and 0 for the first ten main categories, then a letter from its
 name). Alt+↑/↓ steps through Notes, Pinned and every category. A goes back
 to all notes, C or N starts a note, L a list, / jumps to search, Shift+/ to
-"Find category", Esc closes. The sidebar can show a shortcuts list with a
+"Find category", Esc closes (with no note open, it empties the search). The sidebar can show a shortcuts list with a
 second tab for the formatting keys of the editor you use (Settings ›
 General › Sidebar).
 
