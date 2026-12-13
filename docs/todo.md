@@ -1,7 +1,8 @@
 # To do
 
-- Run `deploy.sh` on the NAS (now at v1.12.0; includes the HTTPS upload
-  fix `2ce9ecd`), then check paste and the attach button on the iPhone.
+- Check the image viewer on the iPhone home-screen app: swipe between
+  images, the Back gesture and Close (only tested in headless Chromium
+  with touch emulation).
 - Check the "Archived" chip next to a long category tag on a phone with
   3 cards per row (only desktop was tested).
 - Server input hardening (security review 2026-11-27, all confirmed on a

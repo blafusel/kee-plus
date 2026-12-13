@@ -20,7 +20,7 @@ Kee+ (repo name: mynotes, container name: kee-plus) is a self-hosted Google Keep
 
 **Deletes are tombstones** (`deleted: true`, content wiped). That lets the delete reach other devices. Trash is purged on the client after 7 days. Undo for "delete forever" re-applies a snapshot through `updateNote`.
 
-**Drafts.** A new note is created only once `hasContent()` is true, so toggling the colour or pin on an empty draft stores nothing. Closing an editor on an empty note tombstones it. Call `composer.close()` before `composer.start()`, or an emptied note leaks into storage.
+**Drafts.** A new note is created only once `hasContent()` is true, so toggling the colour or pin on an empty draft stores nothing. Closing an editor on an empty note tombstones it. Call `composer.close()` before `composer.start()`, or an emptied note leaks into storage. `close()` empties the fields of both editors (`fill()` from the blank draft), and the modal's `onInput()` ignores input while it is hidden: a closed modal used to keep the last note's text, and a late `input` (iOS autocorrect or dictation committed after the closing tap) created a title-only copy of that note.
 
 **One `Editor` class, two instances.**
 - Inline composer: desktop only, autofocused on load, collapsed until input.
@@ -220,4 +220,6 @@ The Attachments view uses the same sort (`renderGallery` in files.js, `tileCmp`)
 - Everything in the tree is published to GitHub. Never put real hosts, IPs, user names or emails in tracked files; they go in the git-ignored `docs/local.md`.
 - An element faded with `opacity` below 1 becomes a stacking context and paints above non-positioned siblings, so it takes their clicks even when invisible. Elements stacked in one grid cell (`.c-foot`) need `pointer-events: none` on the hidden one and a `z-index` on the clickable one.
 - Card tags hide while grouped, and grouping is on by default. A test that looks for tags or chips on cards must turn grouping off (`mn.group` = `false`) or check a grouped section.
+- The composer is hidden while a search is active (`composer.root.hidden = … || !!q` in `render()`), so search-related keys can't rely on it having focus; they belong in the global keydown handler (Escape empties the search there).
+- Over SSH the Synology PATH is `/usr/bin:/bin:/usr/sbin:/sbin`, without `/usr/local/bin`, where `git` and `docker` live: `deploy.sh` then fails with `git: command not found`. Run it with `PATH=/usr/local/bin:$PATH` (the exact command is in `docs/local.md`).
 - Python's `json` reads and writes `Infinity` and `NaN`, which the browser's `JSON.parse` rejects. Anything the server stores from a client and sends back must be valid strict JSON.

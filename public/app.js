@@ -874,8 +874,12 @@ class Editor {
     this.id = null;
     this.draftKey = uid();
     this.d = { ...blank(), ...draftLook() };
+    // Empty the fields too, the modal's included: a closed modal used to keep
+    // the last note's title and text, and a late input event (iOS commits
+    // autocorrect or dictation after the tap that closed it) then created a
+    // copy of that note from them.
+    this.fill();
     if (this.mode === 'inline') {
-      this.fill();
       this.root.classList.add('collapsed');
       this.titleHint();
       scheduleRender(0);
@@ -1046,6 +1050,7 @@ class Editor {
 
   onInput(e) {
     const t = e.target;
+    if (this.mode === 'modal' && modal.hidden) return; // nobody types into a closed note
     this.expand();
     if (t === this.title) { this.set({ title: t.value }); autosize(t); }
     else if (t === this.body) { this.set({ body: t.value }); autosize(t); }

@@ -6,6 +6,17 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-13
 
+- **Fix: closing a note no longer leaves copies behind.** A closed modal
+  editor kept the last note's title and text in its fields while its
+  draft was reset, so a late `input` event (iOS commits autocorrect or
+  dictation after the tap that closed the note) created a new note from
+  them: 25 title-only copies of notes appeared between 2026-12-06 and
+  2026-12-13 and were moved to Trash. `Editor.close()` now empties the
+  fields in both editors, and the modal ignores input while hidden. Why:
+  owner saw duplicate notes. Revert: the `this.fill()` moved out of the
+  `inline` branch in `close()`, and the `modal.hidden` guard at the top
+  of `onInput()`.
+
 - **Escape empties the search** when no note, menu or palette is open,
   like the search box's x, wherever the focus is (before, only with the
   focus in the box). In a category view the view stays. Why: owner
@@ -17,7 +28,9 @@ live in each browser's localStorage, so reverting code never touches notes.
 - **FAQ.** `docs/faq.md`, linked from the top of the README: setup,
   categories, images, reminders, sync, data and limits. Why: owner
   request. Kept in the repo, not a GitHub wiki, so it is versioned with
-  the code, mirrored on Gitea and covered by the publish scan.
+  the code, mirrored on Gitea and covered by the publish scan. Revert:
+  delete `docs/faq.md` and the "Questions? See the FAQ" line in the
+  README.
 
 ## 2026-12-04
 
@@ -26,7 +39,9 @@ live in each browser's localStorage, so reverting code never touches notes.
   (`viewer-desktop.png`), taken by `tools/screenshots.mjs`; the others
   regenerated. The Keep comparison gains Reminders and Checklists rows;
   Clear and the app-shell service worker are described. Why: owner
-  request before the GitHub release.
+  request before the GitHub release. Revert: docs only; restore README
+  and `docs/screenshots/` from `46b96bc`, and drop the two new scenes at
+  the end of `screenshots()` in `tools/screenshots.mjs`.
 
 - **Image viewer steps through a note's images, on desktop too.** An
   image in a note opens in the in-app full-screen viewer on every device
