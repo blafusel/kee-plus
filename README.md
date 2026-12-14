@@ -68,7 +68,8 @@ sidebar entry to file it; one Undo puts it back.
   General can switch the section off.
 - **Search inside a category:** in a category view, search finds only that
   category's notes, shown as a chip in the search box. Remove the chip to
-  widen the search to every note.
+  widen the search to every note. Type `#` and a few letters to pick a
+  category from a list (Tab or Enter) without leaving the search box.
 
 <p>
   <img src="docs/screenshots/category-view-desktop.png" width="49%" alt="The Travel category grouped by its sub-categories Hiking and Lisbon, with counts and keys in the sidebar">

@@ -6,12 +6,26 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-13
 
+- **`#` in the search box suggests categories.** Typing `#` and letters
+  lists the matching categories under the box (above it with the phone
+  search at the bottom): names starting with the letters first, then
+  names containing them. ↑/↓ move, Tab, Enter or a click picks: the
+  `#word` leaves the text and the category's view opens, so its chip
+  shows and the rest of the text searches in it. Esc closes the list.
+  Left unpicked, `#word` stays plain search text (it still finds
+  `#tags`). Why: owner request. Revert: the `#searchCats` list in
+  `index.html`, its rules in `app.css`, and the `searchCats` block plus
+  the `updateSearchCats()` / `searchCatsKey()` / `closeSearchCats()`
+  calls in `app.js`.
+
 - **Fix: closing a note no longer leaves copies behind.** A closed modal
   editor kept the last note's title and text in its fields while its
   draft was reset, so a late `input` event (iOS commits autocorrect or
   dictation after the tap that closed the note) created a new note from
-  them: 25 title-only copies of notes appeared between 2026-12-06 and
-  2026-12-13 and were moved to Trash. `Editor.close()` now empties the
+  them: 22 title-only copies of notes appeared between 2026-12-06 and
+  2026-12-13. 21 were moved to Trash through the sync API; one
+  (`9d8ce613`, "gartner-cpp-create ideas") stays, since its text exists
+  in no other note. `Editor.close()` now empties the
   fields in both editors, and the modal ignores input while hidden. Why:
   owner saw duplicate notes. Revert: the `this.fill()` moved out of the
   `inline` branch in `close()`, and the `modal.hidden` guard at the top

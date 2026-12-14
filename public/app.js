@@ -4036,6 +4036,7 @@ const search = $('#search');
 function clearSearch() {
   search.value = query = '';
   $('#clearSearch').hidden = true;
+  closeSearchCats();
   render();
 }
 // One render per frame: fast typing coalesces into the latest query.
@@ -4044,8 +4045,10 @@ search.addEventListener('input', () => {
   query = search.value;
   $('#clearSearch').hidden = !query;
   if (!searchFrame) searchFrame = requestAnimationFrame(() => { searchFrame = 0; render(); });
+  updateSearchCats();
 });
 search.addEventListener('keydown', e => {
+  if (searchCatsKey(e)) return;
   if (e.key === 'Escape') { e.stopPropagation(); clearSearch(); search.blur(); }
   // Backspace in an empty box drops the category, like deleting a tag.
   else if (e.key === 'Backspace' && !search.value && !searchChip.hidden) { e.preventDefault(); leaveSearchCat(); }
@@ -4081,6 +4084,87 @@ function leaveSearchCat() {
   search.focus();
 }
 $('#searchChipX').addEventListener('click', e => { e.preventDefault(); leaveSearchCat(); });
+
+// "#word" at the caret in the search box lists the matching categories under
+// it (#searchCats; names starting with the word first, then containing it,
+// each in sidebar order). Tab, Enter or a click picks the highlighted one
+// (↑/↓ move): "#word" leaves the text and that category's view opens, so the
+// chip shows it and the rest of the text searches in it. Esc closes the list
+// before it clears the search. Left unpicked, "#word" stays search text, which
+// still finds #tags in notes.
+const searchCats = $('#searchCats');
+let sc = null; // {start, end, list: [category], i}
+function hashToken() {
+  const v = search.value, at = search.selectionStart;
+  if (at == null || at !== search.selectionEnd) return null;
+  const m = /(^|\s)#([^\s#]*)$/.exec(v.slice(0, at));
+  if (!m) return null;
+  const rest = /^\S*/.exec(v.slice(at))[0];
+  return { start: m.index + m[1].length, end: at + rest.length, word: (m[2] + rest).toLowerCase() };
+}
+function updateSearchCats() {
+  const t = hashToken();
+  const cats = t ? orderedCats() : [];
+  const starts = [], has = [];
+  for (const c of cats) {
+    const name = catName(c).toLowerCase();
+    if (name.startsWith(t.word)) starts.push(c);
+    else if (name.includes(t.word) || catLabel(c.term).toLowerCase().includes(t.word)) has.push(c);
+  }
+  const list = starts.concat(has);
+  if (!list.length) return closeSearchCats();
+  const keep = sc && sc.list[sc.i];
+  sc = { ...t, list, i: Math.max(0, keep ? list.indexOf(keep) : 0) };
+  searchCats.replaceChildren(...list.map((c, i) => {
+    const li = document.createElement('li'), text = document.createElement('span');
+    li.setAttribute('role', 'option');
+    li.dataset.i = i;
+    text.textContent = catLabel(c.term);
+    li.append(catMark(Object.assign(document.createElement('span'), { className: 'nav-dot' }), c.term), text);
+    return li;
+  }));
+  searchCats.hidden = false;
+  markSearchCat();
+}
+function markSearchCat() {
+  searchCats.querySelectorAll('li').forEach((li, i) => {
+    li.classList.toggle('on', i === sc.i);
+    li.setAttribute('aria-selected', i === sc.i);
+    if (i === sc.i) li.scrollIntoView({ block: 'nearest' });
+  });
+}
+function closeSearchCats() { sc = null; searchCats.hidden = true; searchCats.replaceChildren(); }
+function pickSearchCat(i) {
+  const c = sc.list[i], v = search.value;
+  const left = v.slice(0, sc.start).replace(/\s+$/, ''), right = v.slice(sc.end).replace(/^\s+/, '');
+  closeSearchCats();
+  search.value = query = left && right ? left + ' ' + right : left + right;
+  $('#clearSearch').hidden = !query;
+  setView('cat:' + c.term);
+  search.focus();
+  search.setSelectionRange(left.length, left.length);
+}
+// Keys while the list is open; true when the key was used.
+function searchCatsKey(e) {
+  if (!sc || e.isComposing) return false;
+  const n = sc.list.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') sc.i = (sc.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n, markSearchCat();
+  else if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') pickSearchCat(sc.i);
+  else if (e.key === 'Escape') { e.stopPropagation(); closeSearchCats(); }
+  else return false;
+  e.preventDefault();
+  return true;
+}
+// The list keeps the focus in the box; a tap or click picks.
+searchCats.addEventListener('pointerdown', e => e.preventDefault());
+searchCats.addEventListener('click', e => {
+  e.preventDefault(); // inside the label: no extra click on the box
+  const li = e.target.closest('li');
+  if (li && sc) pickSearchCat(+li.dataset.i);
+});
+search.addEventListener('keyup', e => { if (/^(Arrow(Left|Right)|Home|End)$/.test(e.key)) updateSearchCats(); });
+search.addEventListener('click', updateSearchCats);
+search.addEventListener('blur', closeSearchCats);
 $('#clearSearch').addEventListener('click', () => { clearSearch(); search.focus(); });
 
 $('#menuBtn').addEventListener('click', () => {

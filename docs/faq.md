@@ -42,6 +42,8 @@ A note has one category. Each category gets:
 - optional sub-categories, one level deep (*Travel › Lisbon*)
 
 Tags still work as plain `#words` in the text, and search finds them.
+In the search box, `#` and a few letters also list the matching
+categories: pick one (↑/↓, then Tab or Enter) to search inside it.
 
 **How do I file a note in a category?**
 Any of these:

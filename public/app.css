@@ -151,6 +151,18 @@ html:not(.cat-icons-on) .search-chip .nav-dot.is-pin { background: none; transfo
 .search-chip-x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); }
 .search-chip-x:hover { background: var(--hover); color: var(--text); }
 .search-chip-x .ic { width: 16px; height: 16px; }
+/* "#word" in the search box: category suggestions under it (above it with the
+   phone search at the bottom). */
+.search { position: relative; }
+.search-cats {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px;
+  list-style: none; max-height: min(320px, 60vh); overflow-y: auto;
+  background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); color: var(--text);
+}
+.search-cats li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+.search-cats li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-cats li.on { background: var(--accent-soft); }
+.search-cats .nav-dot { width: 18px; height: 18px; }
 #sortBtn { margin-left: auto; }
 #sortBtn:not([hidden]) + .sync { margin-left: 4px; }
 .sync { width: 9px; height: 9px; border-radius: 50%; margin-left: auto; flex: none; background: #3fb06b; opacity: .55; transition: background .2s, opacity .2s; }
@@ -1103,6 +1115,7 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
     top: calc(var(--vvt, 0px) + var(--vvh, 100dvh) - 44px - 81px - env(safe-area-inset-bottom)); /* bottom bar 73px + 8px gap */
     background: var(--surface-2); box-shadow: var(--shadow);
   }
+  html.search-bottom .search-cats { top: auto; bottom: calc(100% + 6px); }
   html.search-bottom .search:focus-within { top: calc(var(--vvt, 0px) + var(--vvh, 100dvh) - 44px - 8px); background: var(--surface); }
   html.search-bottom main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
   html.search-bottom .toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
