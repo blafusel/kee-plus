@@ -6,7 +6,8 @@
 A self-hosted notes and to-do app in the spirit of Google Keep. One small
 container on your own machine (a NAS, a home server, a Raspberry Pi)
 serves it to your phone and desktop browser. There's no account, no cloud
-and no tracking.
+and no tracking (long links are shortened through is.gd unless you turn
+that off; see [Your data](#your-data)).
 
 **Can I try it before installing?**
 Yes, in the [live demo](https://blafusel.github.io/kee-plus/). It's the
@@ -182,6 +183,18 @@ Yes:
 Images, lists, colours, pins, archive state and dates come along, and
 labels become `#tags`. Importing the same export again skips what's
 already there.
+
+**Does anything leave my server?**
+Only one thing, and only if you leave it on: long links. With
+Settings › General › "Shorten long links" on (the default), the server
+sends each public link of 40 characters or more to
+[is.gd](https://is.gd) once, to get a short link to show on cards. The
+note keeps the full address, and the short link opens the original.
+Links to your own network (IP addresses, `nas:5000`, `.local`, `.lan`,
+`.ts.net` and the server's own names) are never sent. Turn the setting
+off on a device and that device asks for none. (Reminders also go
+through Apple's, Google's or Mozilla's push service, but carry no note
+text.)
 
 ## Limits
 

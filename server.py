@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlparse
 
 import files
 import push
+import shorten
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
 DB_PATH = os.environ.get("MYNOTES_DB", "/data/notes.db")
@@ -110,6 +111,7 @@ db.commit()
 lock = threading.Lock()
 files.init(db, lock, DB_PATH)
 push.init(db, lock)
+shorten.init(db, lock, EXTRA_HOSTS)
 FILE_ROUTE = re.compile(r"^/api/files/([^/]+)(/thumb)?$")
 
 
@@ -312,6 +314,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if urlparse(self.path).path in ("/api/push/sub", "/api/push/unsub", "/api/push/test"):
             return push.handle_post(self, urlparse(self.path).path)
+        if urlparse(self.path).path == "/api/shorten":
+            return shorten.handle_post(self)
         if urlparse(self.path).path != "/api/sync":
             return self.send_json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length") or 0)

@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub', shortLinks: 'mn.shortLinks', shortMap: 'mn.shortMap' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -552,12 +552,65 @@ function findLinks(text) {
   }
   return out;
 }
+// Short links (per device, mn.shortLinks, default on): a link of SHORT_MIN
+// characters or more shows as its is.gd short link on cards and in the
+// editor's link list, and still opens the original; the note text keeps the
+// full address. The server asks is.gd (shorten.py, never for links to the
+// local network) and caches the answer for every device; this device keeps
+// its own copy in mn.shortMap. Unknown links are collected while rendering
+// and sent in one batch; an answer bumps shortVer, which is part of
+// cardCtx(), so the cards rebuild.
+const SHORT_MIN = 40;
+let shortLinks = readLS(K.shortLinks, true) !== false;
+const shortMap = new Map(Object.entries(readLS(K.shortMap, {}) || {}));
+const shortMiss = new Set(), shortWant = new Set(); // this page: no short link / to ask
+let shortVer = 0, shortTimer = 0, shortOff = false;
+function shortFor(href) {
+  if (!shortLinks || href.length < SHORT_MIN) return null;
+  const s = shortMap.get(href);
+  if (s) return s;
+  if (!shortOff && !shortMiss.has(href) && !shortWant.has(href)) {
+    shortWant.add(href);
+    clearTimeout(shortTimer);
+    shortTimer = setTimeout(askShort, 400);
+  }
+  return null;
+}
+async function askShort() {
+  const urls = [...shortWant].slice(0, 20);
+  urls.forEach(u => { shortWant.delete(u); shortMiss.add(u); }); // asked once per page
+  let links = {};
+  try {
+    const res = await fetch('api/shorten', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mynotes': '1' }, body: JSON.stringify({ urls }) });
+    if (res.status === 404) { shortOff = true; return; } // the demo, or an older server
+    if (res.ok) links = (await res.json()).links || {};
+  } catch { /* offline: try again on the next load */ }
+  let got = 0;
+  for (const u of urls) if (typeof links[u] === 'string') { shortMap.set(u, links[u]); shortMiss.delete(u); got++; }
+  if (got) {
+    while (shortMap.size > 3000) shortMap.delete(shortMap.keys().next().value);
+    writeLS(K.shortMap, Object.fromEntries(shortMap));
+    shortChanged();
+  }
+  if (shortWant.size) shortTimer = setTimeout(askShort, 400);
+}
+// Cards and both editors' link lists show the new state.
+function shortChanged() {
+  shortVer++;
+  for (const ed of [composer, modalEd]) { ed.linksKey = null; ed.renderLinks(); }
+  scheduleRender(0);
+}
+function linkLabel(l) {
+  const s = shortFor(l.href);
+  return s ? s.replace(/^https?:\/\//i, '') : null;
+}
 function linkify(text) {
   const out = [];
   let last = 0;
   for (const l of findLinks(text)) {
     if (l.index > last) out.push(text.slice(last, l.index));
-    out.push(h('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer' }, l.text));
+    const short = linkLabel(l);
+    out.push(h('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer', title: short ? l.href : null }, short || l.text));
     last = l.index + l.text.length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -773,11 +826,11 @@ class Editor {
     for (const t of [d.title, d.kind === 'list' ? '' : d.body, ...(d.kind === 'list' ? d.items.map(i => i.text) : [])]) {
       for (const l of findLinks(t)) if (!seen.has(l.href)) { seen.add(l.href); links.push(l); }
     }
-    const key = links.map(l => l.href).join('\n');
+    const key = links.map(l => l.href).join('\n') + '\n' + shortVer + shortLinks;
     if (key === this.linksKey) return;
     this.linksKey = key;
     this.links.replaceChildren(...links.map(l => {
-      let label = l.text.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+      const label = linkLabel(l) || l.text.replace(/^https?:\/\//i, '').replace(/\/$/, '');
       return h('a', { class: 'ed-link', href: l.href, target: '_blank', rel: 'noopener noreferrer', title: l.href },
         icon('link'), h('span', null, label));
     }));
@@ -1758,7 +1811,7 @@ const cardCache = new Map(); // id -> { sig, el }
 function cardCtx() {
   const s = notes.get(SETTINGS_ID);
   // dueKey: reminder chips change with the due count and the day ("Today").
-  return [s ? s.updatedAt : 0, groupByCat, viewCat(), mqMouse.matches, dueKey].join('|');
+  return [s ? s.updatedAt : 0, groupByCat, viewCat(), mqMouse.matches, dueKey, shortVer, shortLinks].join('|');
 }
 function cardFor(n) {
   const sig = n.updatedAt + '|' + page.ctx;
@@ -2901,6 +2954,9 @@ listHeadsBox.addEventListener('change', () => {
 const listCapsBox = h('input', { type: 'checkbox', class: 'set-check' });
 listCapsBox.checked = listCaps;
 listCapsBox.addEventListener('change', () => { listCaps = listCapsBox.checked; writeLS(K.listCaps, listCaps); });
+const shortLinksBox = h('input', { type: 'checkbox', class: 'set-check' });
+shortLinksBox.checked = shortLinks;
+shortLinksBox.addEventListener('change', () => { shortLinks = shortLinksBox.checked; writeLS(K.shortLinks, shortLinks); shortChanged(); });
 // What the sidebar categories show on the right: shortcut keys (boxed
 // letters), note counts (plain numbers), both or nothing. Per device,
 // default keys; the keys work either way and never show on touch screens.
@@ -3253,6 +3309,8 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
     h('span', null, h('b', null, 'Headings in lists'), h('span', { class: 'settings-hint' }, 'Group list items under headings: type # and a space at the start of an item, press Ctrl+Shift+1, or use Heading under the list. Drag the handles to move items between headings. Off: existing headings stay.'))),
   h('label', { class: 'set-row' }, listCapsBox,
     h('span', null, h('b', null, 'Capital first letter in list items'), h('span', { class: 'settings-hint' }, 'The first letter you type in a list item or heading becomes a capital. Pasted text and later edits stay as they are.'))),
+  h('label', { class: 'set-row' }, shortLinksBox,
+    h('span', null, h('b', null, 'Shorten long links'), h('span', { class: 'settings-hint' }, `Links of ${SHORT_MIN} characters or more show as a short is.gd link on cards and under the note. They still open the original, and the note keeps the full address. The Kee+ server sends each such link to is.gd once; links to your own network are never sent. Off: this device asks for none.`))),
   h('div', { class: 'set-block' },
     h('b', null, 'Note editor'),
     h('span', { class: 'settings-hint' }, 'Formatting: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+X strikethrough, Ctrl+Shift+1 or 2 heading, Ctrl+Shift+0 normal text (\u2318 on a Mac); buttons on phones. Markdown shows the marks, like **bold**; rich text shows bold as bold. Both keep the same notes.'),

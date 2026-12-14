@@ -3,6 +3,12 @@
 - Check the image viewer on the iPhone home-screen app: swipe between
   images, the Back gesture and Close (only tested in headless Chromium
   with touch emulation).
+- Check the `#` category list in the search box on the iPhone: above the
+  bottom search bar with the keyboard open, and a tap picks (only tested
+  in headless Chromium).
+- After every device has reloaded to v1.24.4 or later, check the server
+  for new title-only copies of notes (the closed-editor bug): none should
+  appear after 2026-12-13.
 - Check the "Archived" chip next to a long category tag on a phone with
   3 cards per row (only desktop was tested).
 - Server input hardening (security review 2026-11-27, all confirmed on a

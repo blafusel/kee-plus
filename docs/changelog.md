@@ -4,6 +4,23 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-14
+
+- **Long links show as short is.gd links.** A link of 40 characters or
+  more shows on cards and in the editor's link list as its is.gd short
+  link, and still opens the original (tooltip too); the note text keeps
+  the full address. The server (`shorten.py`, `POST /api/shorten`) asks
+  is.gd once per link and caches the answer in the `short_links` table
+  for every device; each device also keeps `mn.shortMap`. Links to the
+  local network (IP addresses, single-label names, `.local`, `.lan`,
+  `.ts.net`, `MYNOTES_HOSTS`) and links with credentials are never sent.
+  Per-device setting Settings › General › "Shorten long links"
+  (`mn.shortLinks`, default on). Why: the "Maxi Climber" note's
+  600-character link covered 57% of its card, and a click on a card link
+  opens the link, so the note seemed impossible to open. First feature
+  that sends note content (a link) to a third party. Revert: the commit;
+  the `short_links` table can stay or be dropped.
+
 ## 2026-12-13
 
 - **`#` in the search box suggests categories.** Typing `#` and letters
