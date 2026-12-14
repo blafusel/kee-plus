@@ -188,11 +188,13 @@ already there.
 Only one thing, and only if you leave it on: long links. With
 Settings › General › "Shorten long links" on (the default), the server
 sends each public link of 40 characters or more to
-[is.gd](https://is.gd) once, to get a short link to show on cards. The
-note keeps the full address, and the short link opens the original.
+[is.gd](https://is.gd) once and puts the short link in the note in its place. The original
+is kept with the note (not shown), so it isn't lost if is.gd ever shuts
+down.
 Links to your own network (IP addresses, `nas:5000`, `.local`, `.lan`,
 `.ts.net` and the server's own names) are never sent. Turn the setting
-off on a device and that device asks for none. (Reminders also go
+off on a device and that device shortens nothing; links already
+shortened stay short. (Reminders also go
 through Apple's, Google's or Mozilla's push service, but carry no note
 text.)
 

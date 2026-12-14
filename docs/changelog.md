@@ -6,6 +6,17 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-14
 
+- **Short links replace the long ones in the note text.** Once is.gd
+  has a short link for a long one, the note's title, text and list
+  items get the short link instead, on every device and in existing
+  notes; the original is kept in the synced, hidden `note.longLinks`
+  (`{short: original}`). Notes open in an editor wait until closed;
+  trashed and deleted notes are left alone; `editedAt` doesn't move
+  (new `keepEdited` argument of `updateNote`). Why: the owner wants
+  only the short link in the note ("a lot cleaner"). Revert: the
+  commit; notes already changed keep their short links, and the
+  originals can be put back from `longLinks`.
+
 - **Long links show as short is.gd links.** A link of 40 characters or
   more shows on cards and in the editor's link list as its is.gd short
   link, and still opens the original (tooltip too); the note text keeps

@@ -217,9 +217,9 @@ again skips what is already there, on any device.
   in a note opens full screen inside the app; with several, step through
   them with the arrows, ←/→ or a swipe.
 - Links in titles, text and checklists are clickable, LAN addresses like
-  `http://nas:5000` included. Long public links show as a short
-  [is.gd](https://is.gd) link on cards and still open the original; the
-  note keeps the full address. The server asks is.gd once per link and
+  `http://nas:5000` included. Long public links are replaced in
+  the note by a short [is.gd](https://is.gd) link to the same page (the
+  original is kept with the note). The server asks is.gd once per link and
   never sends links to your own network; switch it off per device in
   Settings › General › "Shorten long links".
 - Per device: start new notes in the title or the body, text size and

@@ -92,13 +92,15 @@ function createNote(fields) {
 // first non-content write.
 const CONTENT_KEYS = ['title', 'body', 'items', 'files', 'kind'];
 const editedAt = n => n.editedAt || n.updatedAt;
-function updateNote(id, patch) {
+// keepEdited: a write that isn't an edit by the owner (short links) keeps
+// editedAt, so the note stays put in the "Last edited" sort.
+function updateNote(id, patch, keepEdited) {
   const cur = notes.get(id);
   if (!cur) return null;
   patch = copyArrays(patch);
   const n = { ...cur, ...patch, id, updatedAt: Math.max(Date.now(), cur.updatedAt + 1) };
   const changed = CONTENT_KEYS.some(k => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(cur[k]));
-  n.editedAt = changed ? n.updatedAt : editedAt(cur);
+  n.editedAt = changed && !keepEdited ? n.updatedAt : editedAt(cur);
   notes.set(id, n);
   touched(id);
   return n;
@@ -553,9 +555,9 @@ function findLinks(text) {
   return out;
 }
 // Short links (per device, mn.shortLinks, default on): a link of SHORT_MIN
-// characters or more shows as its is.gd short link on cards and in the
-// editor's link list, and still opens the original; the note text keeps the
-// full address. The server asks is.gd (shorten.py, never for links to the
+// characters or more is replaced in the note text by its is.gd short link
+// (applyShorts below). Until then, and in a note open in an editor, cards and
+// the editor's link list show the short link and still open the original. The server asks is.gd (shorten.py, never for links to the
 // local network) and caches the answer for every device; this device keeps
 // its own copy in mn.shortMap. Unknown links are collected while rendering
 // and sent in one batch; an answer bumps shortVer, which is part of
@@ -599,6 +601,38 @@ function shortChanged() {
   shortVer++;
   for (const ed of [composer, modalEd]) { ed.linksKey = null; ed.renderLinks(); }
   scheduleRender(0);
+  scheduleShorts(300);
+}
+// The owner wants only the short link in the note: once a long link has one,
+// the note text (title, body, list items) gets the short link instead. The
+// original is kept in note.longLinks ({short: original}, synced), so it can
+// be shown or put back if is.gd ever goes away. Trashed and deleted notes are
+// left alone, and so is a note open in an editor (done once it closes). Not
+// an edit by the owner: editedAt stays (updateNote's keepEdited).
+let shortsTimer = 0;
+function scheduleShorts(ms = 1500) { clearTimeout(shortsTimer); shortsTimer = setTimeout(applyShorts, ms); }
+function shortenText(t, orig) {
+  if (!t || t.length < SHORT_MIN) return t;
+  let out = '', last = 0;
+  for (const l of findLinks(t)) {
+    const s = shortFor(l.href);
+    if (!s) continue;
+    out += t.slice(last, l.index) + s;
+    last = l.index + l.text.length;
+    orig[s] = l.href;
+  }
+  return last ? out + t.slice(last) : t;
+}
+function applyShorts() {
+  if (!shortLinks || shortOff) return;
+  for (const n of [...notes.values()]) {
+    if (n.deleted || n.trashed || isSettings(n) || n.id === composer.id || n.id === modalEd.id) continue;
+    const orig = {};
+    const title = shortenText(n.title, orig), body = shortenText(n.body, orig);
+    const items = (n.items || []).map(it => { const t = shortenText(it.text, orig); return t === it.text ? it : { ...it, text: t }; });
+    if (!Object.keys(orig).length) continue;
+    updateNote(n.id, { title, body, items, longLinks: { ...(n.longLinks || {}), ...orig } }, true);
+  }
 }
 function linkLabel(l) {
   const s = shortFor(l.href);
@@ -1588,6 +1622,7 @@ function matches(n, q) {
 
 function render() {
   clearTimeout(renderTimer);
+  scheduleShorts(); // a sync, a closed editor or new notes may bring long links
   boardMore.hidden = true; // the gallery and panels have no batches; fillBoard() sets it
   loadSort();
   document.documentElement.classList.toggle('cat-icons-on', catIcons());
@@ -3310,7 +3345,7 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
   h('label', { class: 'set-row' }, listCapsBox,
     h('span', null, h('b', null, 'Capital first letter in list items'), h('span', { class: 'settings-hint' }, 'The first letter you type in a list item or heading becomes a capital. Pasted text and later edits stay as they are.'))),
   h('label', { class: 'set-row' }, shortLinksBox,
-    h('span', null, h('b', null, 'Shorten long links'), h('span', { class: 'settings-hint' }, `Links of ${SHORT_MIN} characters or more show as a short is.gd link on cards and under the note. They still open the original, and the note keeps the full address. The Kee+ server sends each such link to is.gd once; links to your own network are never sent. Off: this device asks for none.`))),
+    h('span', null, h('b', null, 'Shorten long links'), h('span', { class: 'settings-hint' }, `Links of ${SHORT_MIN} characters or more are replaced in your notes by a short is.gd link that opens the same page (the original is kept with the note). The Kee+ server sends each such link to is.gd once; links to your own network are never sent. Off: this device shortens nothing; links already shortened stay short.`))),
   h('div', { class: 'set-block' },
     h('b', null, 'Note editor'),
     h('span', { class: 'settings-hint' }, 'Formatting: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+X strikethrough, Ctrl+Shift+1 or 2 heading, Ctrl+Shift+0 normal text (\u2318 on a Mac); buttons on phones. Markdown shows the marks, like **bold**; rich text shows bold as bold. Both keep the same notes.'),
