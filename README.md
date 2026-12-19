@@ -345,6 +345,31 @@ own local copy in the browser. Open the old address on each device and let
 it sync before you switch, then add the new address to the home screen
 again.
 
+## Add notes from scripts
+
+Launchers, scripts and shortcuts can add a note without opening the app.
+It reaches every device at its next sync.
+
+```sh
+curl -X POST https://kee.example.ts.net/api/notes \
+  -H 'X-Mynotes: 1' -H 'Content-Type: application/json' \
+  -d '{"title": "Call the plumber", "body": "Before Friday", "category": "Home"}'
+# 201 {"id": "…", "rev": 1234, "category": "Home"}
+```
+
+- Fields, all optional but at least one with text: `title`, `body`,
+  `items` (a list of strings, which makes a checklist), `category` and
+  `pinned` (`true`).
+- `category` is a category's name (any case), `Main/Sub` or
+  `Main › Sub`. A sub-category's name alone works when only one main has
+  it. Unknown names are refused (400); the endpoint never creates
+  categories.
+- `GET /api/categories` lists the categories in the app's order, as
+  `{"categories": [{"term", "label", "sub"}]}`. `label` reads `Main › Sub`.
+- The `X-Mynotes: 1` header is required (403 without it). The `Host`
+  must be the server's address or a name in `MYNOTES_HOSTS`, as for the
+  app.
+
 ## How it works
 
 - `server.py` is a small Python HTTP server (standard library only, on
@@ -352,6 +377,8 @@ again.
   API:
   - `POST /api/sync` exchanges changed notes with the client.
   - `GET /api/notes?since=0` returns every note (export and debugging).
+  - `POST /api/notes` adds one note and `GET /api/categories` lists the
+    categories ([Add notes from scripts](#add-notes-from-scripts)).
   - `PUT /api/files/<id>` and `PUT /api/files/<id>/thumb` upload an
     attachment and its thumbnail; `GET` on the same paths serves them.
   - `GET /api/files` lists the metadata of every stored file.

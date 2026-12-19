@@ -20,6 +20,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -163,6 +164,109 @@ def sync(changes, since):
         return {"rev": rev, "v": APP_V, "notes": out}
 
 
+# Quick add (POST /api/notes) and the category list (GET /api/categories),
+# for launchers and scripts that add a note without running the app. The
+# note is built here like the client's createNote() and stored through
+# sync(), so it reaches every device on its next sync.
+MAX_TITLE, MAX_TEXT, MAX_ITEMS = 1000, 100_000, 500
+
+
+def categories():
+    """The settings record's categories as [{term, name, parent}], valid
+    parents only (as catParent() in app.js), in the app's category order."""
+    with lock:
+        row = db.execute("SELECT data FROM notes WHERE id = 'settings'").fetchone()
+    s = json.loads(row[0]) if row else {}
+    if s.get("deleted"):
+        s = {}
+    cats = []
+    for c in s.get("categories") or []:
+        if isinstance(c, str):
+            c = {"term": c}
+        if isinstance(c, dict) and isinstance(c.get("term"), str) and c["term"]:
+            cats.append({"term": c["term"], "name": c.get("name") or c["term"],
+                         "parent": c.get("parent")})
+    by_term = {c["term"]: c for c in cats}
+    for c in cats:
+        p = by_term.get(c["parent"])
+        if not p or p is c or p["parent"] in by_term:
+            c["parent"] = None
+    order, custom = s.get("catOrder") or "alpha", s.get("catCustom") or []
+    created = {c["term"]: i for i, c in enumerate(cats)}
+    if order == "custom":
+        pos = {t: i for i, t in enumerate(custom) if isinstance(t, str)}
+        key = lambda c: (pos.get(c["term"], len(pos)), created[c["term"]])
+    elif order == "created":
+        key = lambda c: created[c["term"]]
+    else:
+        key = lambda c: c["name"].lower()
+    out = []
+    for m in sorted((c for c in cats if not c["parent"]), key=key):
+        out.append(m)
+        out.extend(sorted((c for c in cats if c["parent"] == m["term"]), key=key))
+    return out
+
+
+def find_category(value, cats):
+    """A category by term, by name, or as "Main/Sub" ("Main › Sub")."""
+    for c in cats:
+        if c["term"] == value:
+            return c
+    low = lambda s: s.strip().lower()
+    parts = [p for p in re.split(r"\s*[/›]\s*", value.strip()) if p]
+    mains = [c for c in cats if not c["parent"]]
+    if len(parts) == 2:
+        main = next((c for c in mains if low(c["name"]) == low(parts[0])), None)
+        return main and next((c for c in cats if c["parent"] == main["term"]
+                              and low(c["name"]) == low(parts[1])), None)
+    if len(parts) != 1:
+        return None
+    hit = [c for c in mains if low(c["name"]) == low(parts[0])]
+    hit = hit or [c for c in cats if c["parent"] and low(c["name"]) == low(parts[0])]
+    return hit[0] if len(hit) == 1 else None  # a sub name under two mains is ambiguous
+
+
+def add_note(payload):
+    """Build and store a note from {title?, body?, items?, category?, pinned?}.
+    Returns (status, response)."""
+    title, body, items = payload.get("title", ""), payload.get("body", ""), payload.get("items")
+    if not isinstance(title, str) or not isinstance(body, str):
+        return 400, {"error": "title and body must be strings"}
+    if len(title) > MAX_TITLE or len(body) > MAX_TEXT:
+        return 413, {"error": "too long"}
+    note = {"kind": "text", "title": title.strip(), "body": body.rstrip(), "items": []}
+    if items is not None:
+        if (not isinstance(items, list) or len(items) > MAX_ITEMS
+                or not all(isinstance(i, str) and len(i) <= MAX_TITLE for i in items)):
+            return 400, {"error": "items must be a list of strings"}
+        lines = [i.strip() for i in items if i.strip()]
+        note.update(kind="list", body="",
+                    items=[{"id": os.urandom(6).hex(), "text": t, "done": False} for t in lines])
+    if not (note["title"] or note["body"].strip() or note["items"]):
+        return 400, {"error": "empty note"}
+    theme, label = None, None
+    if payload.get("category"):
+        if not isinstance(payload["category"], str):
+            return 400, {"error": "category must be a string"}
+        cats = categories()
+        c = find_category(payload["category"], cats)
+        if not c:
+            return 400, {"error": "unknown category"}
+        theme = {"term": c["term"], "seed": int.from_bytes(os.urandom(4), "big") & 0x7FFFFFFF}
+        label = category_label(c, cats)
+    now = int(time.time() * 1000)
+    note.update(id=os.urandom(12).hex(), files=[], color="default", theme=theme,
+                pinned=payload.get("pinned") is True, archived=False, trashed=False,
+                trashedAt=0, deleted=False, createdAt=now, updatedAt=now, editedAt=now)
+    res = sync([note], 2**62)  # since far ahead: store only, return nothing else
+    return 201, {"id": note["id"], "rev": res["rev"], "category": label}
+
+
+def category_label(c, cats):
+    main = next((m for m in cats if m["term"] == c["parent"]), None)
+    return f'{main["name"]} › {c["name"]}' if main else c["name"]
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
@@ -294,6 +398,11 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 since = 0
             return self.send_json(sync([], since))
+        if url.path == "/api/categories":
+            cats = categories()
+            return self.send_json({"categories": [
+                {"term": c["term"], "label": category_label(c, cats), "sub": bool(c["parent"])}
+                for c in cats]})
         if url.path == "/api/files":
             return files.handle_list(self)
         if url.path in ("/api/push/key", "/api/reminders/due"):
@@ -316,6 +425,8 @@ class Handler(SimpleHTTPRequestHandler):
             return push.handle_post(self, urlparse(self.path).path)
         if urlparse(self.path).path == "/api/shorten":
             return shorten.handle_post(self)
+        if urlparse(self.path).path == "/api/notes":
+            return self.post_note()
         if urlparse(self.path).path != "/api/sync":
             return self.send_json({"error": "not found"}, 404)
         length = int(self.headers.get("Content-Length") or 0)
@@ -337,6 +448,23 @@ class Handler(SimpleHTTPRequestHandler):
             # sends them again after it reloads into the new code.
             return self.send_json({"rev": since, "v": APP_V, "notes": [], "refused": True})
         self.send_json(sync(changes, since))
+
+    def post_note(self):
+        # Like the other write routes: a custom header a page on another
+        # site can't send without a preflight the server never approves.
+        if self.headers.get("X-Mynotes") != "1":
+            return self.send_json({"error": "X-Mynotes header required"}, 403)
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > 1024 * 1024:
+            return self.send_json({"error": "too large"}, 413)
+        try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(payload, dict):
+                raise ValueError
+        except ValueError:
+            return self.send_json({"error": "bad request"}, 400)
+        code, out = add_note(payload)
+        self.send_json(out, code)
 
     def log_request(self, code="-", size="-"):
         # Quiet: log only failed requests (errors still go through log_error).

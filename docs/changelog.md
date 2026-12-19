@@ -4,6 +4,20 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-19
+
+- **Add notes from scripts: `POST /api/notes`, `GET /api/categories`.**
+  `POST /api/notes {title?, body?, items?, category?, pinned?}` builds a
+  note on the server, like the app's `createNote()` (`items` makes a
+  checklist), and stores it through `sync()`, so every device gets it at
+  its next sync. `category` is a name, `Main/Sub` or `Main › Sub`,
+  resolved against the settings record; unknown or ambiguous names are
+  refused and nothing creates categories. It needs `X-Mynotes: 1`.
+  `GET /api/categories` lists the categories in the app's order. Why: a
+  Noctalia launcher plugin (separate repo, `kee-plus-noctalia`) adds
+  notes, and it shouldn't have to copy the client's note model to use
+  `/api/sync`. Revert: the commit; notes added through it stay.
+
 ## 2026-12-14
 
 - **Short links replace the long ones in the note text.** Once is.gd
