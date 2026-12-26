@@ -83,6 +83,14 @@ Open the palette (the paint-palette button under the note) and type a name.
 new; the "Main category / Under …" menu does the same without the slash.
 Enter adds the category, gives it to the note and closes the palette.
 
+Or stay on the keyboard: type `#` and a few letters anywhere in the note
+(title, text or a list item). A list of the matching categories opens at
+the cursor; ↑/↓ and Tab or Enter (or a tap) file the note there, and the
+`#word` leaves the text. `#travel/lis` finds *Travel › Lisbon*. When no
+category matches, the list offers to create it (press ↓, then Enter):
+`#Garden/Herbs` makes the sub-category. Esc closes the list, and a
+`#word` you don't pick stays in the text as a tag.
+
 ![Writing a note, then typing Garden/Herbs in the palette to file it in a new sub-category](docs/screenshots/new-category.gif)
 
 ![The palette while writing a new note: main categories with their sub-categories, and Garden/Herbs typed in the New category field](docs/screenshots/palette-desktop.png)

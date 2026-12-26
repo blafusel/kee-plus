@@ -1141,3 +1141,11 @@ html[data-toast-pos="c"] .toast { inset: 0; margin: auto; width: fit-content; he
 /* A category's card and editor: its colour as a strip along the top (last,
    so it wins over the border-color resets above). */
 .card[data-themed], .editor[data-themed], .modal .editor[data-themed] { border-top: 4px solid var(--acc); }
+
+/* The #word category list in a note: placed at the caret from JS (fixed, over
+   the open note). After the search-bottom rule, which would stretch it. */
+html .search-cats.ed-cats {
+  position: fixed; z-index: 60; top: 0; right: auto; bottom: auto;
+  width: min(320px, calc(100vw - 16px)); max-height: min(280px, 45vh);
+}
+.ed-cats .ed-cat-new .ic { width: 18px; height: 18px; color: var(--muted); }

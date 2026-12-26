@@ -45,6 +45,10 @@ A note has one category. Each category gets:
 Tags still work as plain `#words` in the text, and search finds them.
 In the search box, `#` and a few letters also list the matching
 categories: pick one (↑/↓, then Tab or Enter) to search inside it.
+The same works while writing a note: `#` and a few letters in the title,
+text or a list item list the categories, and picking one files the note
+there and removes the `#word`. When nothing matches, the list offers to
+create the category.
 
 **How do I file a note in a category?**
 Any of these:

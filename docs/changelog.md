@@ -4,6 +4,23 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-26
+
+- **`#word` in a note picks its category.** Typing `#` and a few
+  letters in the title, text or a list item (both editors, rich text
+  and Markdown) lists the matching categories at the cursor
+  (`#edCats`, `edCatsUpdate()` after the search box code). ↑/↓ and
+  Tab/Enter or a click give the note that category and take the
+  `#word` (and one space) out of the text through `execCommand`, so
+  the field's Undo brings it back. `main/sub` matches a sub-category.
+  When nothing matches, a "Create category" row (not highlighted until
+  ↓/↑, so Enter after an unknown `#tag` still makes a new line) adds it
+  through `addCategory()`. Esc closes the list before the note; the
+  composer's outside-click close ignores clicks in the list. The sidebar
+  shortcuts list gains "#word: Pick a category (note or search)". Why: filing
+  a note without the mouse. Revert: the commit; notes keep their
+  categories.
+
 ## 2026-12-19
 
 - **Add notes from scripts: `POST /api/notes`, `GET /api/categories`.**

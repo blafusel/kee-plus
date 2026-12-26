@@ -745,6 +745,11 @@ function capFirst(t, e) {
   t.setSelectionRange(1, 1);
 }
 
+// The open #word category list in a note (see edCatsUpdate(), after the
+// search box code): {ed, el, node (rich text), start, end, word, raw, list,
+// create, i}. Declared here because Editor.close() reads it at startup.
+let ec = null;
+
 class Editor {
   constructor(root, mode) {
     this.root = root;
@@ -954,6 +959,7 @@ class Editor {
 
   // Close: drop the note if it ended up empty, then reset.
   close() {
+    if (ec && ec.ed === this) edCatsClose();
     if (this.id) {
       const n = notes.get(this.id);
       if (n && !n.deleted && !n.trashed && !hasContent(n)) removeNote(this.id);
@@ -1171,6 +1177,7 @@ class Editor {
 
   onKey(e) {
     const t = e.target;
+    if (edCatsKey(e)) return; // the #word category list (below the search box code)
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return this.done(true); }
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
@@ -4257,6 +4264,155 @@ searchCats.addEventListener('click', e => {
 });
 search.addEventListener('keyup', e => { if (/^(Arrow(Left|Right)|Home|End)$/.test(e.key)) updateSearchCats(); });
 search.addEventListener('click', updateSearchCats);
+
+// "#word" in a note's title, text or list items lists the matching categories
+// at the caret (#edCats, one list for both editors; names starting with the
+// word first, then names or labels containing it, "main/sub" matching a sub).
+// ↑/↓ move, Tab/Enter or a click picks: the note gets that category and
+// "#word" leaves the text with one space next to it. When nothing matches, the
+// list offers "Create category" (addCategory(): "main/sub" makes a sub); that
+// row isn't highlighted until ↓/↑, so Enter after an unknown #tag still starts
+// a new line. Esc closes the list before the note. Left unpicked, "#word"
+// stays text (a Keep tag). Only a word right after "#" counts, so "# " at a
+// line or item start stays a heading.
+function catMatches(word) {
+  const starts = [], has = [];
+  for (const c of orderedCats()) {
+    const name = catName(c).toLowerCase(), label = catLabel(c.term).toLowerCase(), path = label.replace(/ › /g, '/');
+    if (name.startsWith(word) || path.startsWith(word)) starts.push(c);
+    else if (name.includes(word) || label.includes(word) || path.includes(word)) has.push(c);
+  }
+  return starts.concat(has);
+}
+const edCats = h('ul', { class: 'search-cats ed-cats', role: 'listbox', 'aria-label': 'Categories' });
+edCats.hidden = true;
+document.body.append(edCats);
+const HASH_RE = /(^|\s)#([^\s#]+)$/;
+function edHashToken(ed) {
+  const el = document.activeElement;
+  if (!el || !ed.root.contains(el) || ed.d.trashed) return null;
+  let v, at, node = null;
+  if (el === ed.rich) {
+    const s = getSelection();
+    if (!s.rangeCount || !s.isCollapsed || !s.anchorNode || s.anchorNode.nodeType !== 3 || !el.contains(s.anchorNode)) return null;
+    node = s.anchorNode; v = node.data; at = s.anchorOffset;
+  } else {
+    if (!(el === ed.title || el === ed.body || el.matches('.li-text, .li-addtext')) || el.readOnly) return null;
+    v = el.value; at = el.selectionStart;
+    if (at == null || at !== el.selectionEnd) return null;
+  }
+  const m = HASH_RE.exec(v.slice(0, at));
+  if (!m) return null;
+  const raw = m[2] + /^[^\s#]*/.exec(v.slice(at))[0];
+  return { el, node, start: m.index + m[1].length, end: at + raw.length - m[2].length, raw, word: raw.toLowerCase() };
+}
+function edCatsUpdate(ed) {
+  const t = edHashToken(ed);
+  if (!t) { if (ec && ec.ed === ed) edCatsClose(); return; }
+  const list = catMatches(t.word);
+  const create = !list.length && /^[^/]+(\/[^/]+)?$/.test(t.raw) ? t.raw : null;
+  if (!list.length && !create) return edCatsClose();
+  const keep = ec && ec.list[ec.i];
+  const i = keep ? list.findIndex(c => c.term === keep.term) : -1;
+  ec = { ed, ...t, list, create, i: list.length ? Math.max(0, i) : -1 };
+  const rows = list.map((c, i) => h('li', { role: 'option', dataset: { i } },
+    catMark(h('span', { class: 'nav-dot' }), c.term), h('span', null, catLabel(c.term))));
+  if (create) rows.push(h('li', { role: 'option', class: 'ed-cat-new', dataset: { i: list.length } },
+    icon('plus'), h('span', null, `Create category “${create.replace('/', ' › ')}”`)));
+  edCats.replaceChildren(...rows);
+  edCats.hidden = false;
+  edCatsMark();
+  edCatsPlace();
+}
+function edCatsMark() {
+  edCats.querySelectorAll('li').forEach((li, i) => {
+    li.classList.toggle('on', i === ec.i);
+    li.setAttribute('aria-selected', i === ec.i);
+    if (i === ec.i) li.scrollIntoView({ block: 'nearest' });
+  });
+}
+function edCatsClose() { ec = null; edCats.hidden = true; edCats.replaceChildren(); }
+// The caret's box: a range in the rich field, a mirror of the textarea else.
+function edCaretRect() {
+  if (ec.node) {
+    const r = document.createRange();
+    r.setStart(ec.node, ec.start);
+    r.setEnd(ec.node, Math.min(ec.start + 1, ec.node.length));
+    return r.getBoundingClientRect();
+  }
+  const ta = ec.el, cs = getComputedStyle(ta), m = document.createElement('div');
+  for (const p of ['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth',
+    'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
+    'letterSpacing', 'lineHeight', 'textTransform', 'wordSpacing', 'textIndent', 'tabSize']) m.style[p] = cs[p];
+  Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', top: '0', left: '-9999px', borderStyle: 'solid' });
+  m.textContent = ta.value.slice(0, ec.start);
+  const mark = m.appendChild(document.createElement('span'));
+  mark.textContent = '#';
+  document.body.append(m);
+  const box = ta.getBoundingClientRect(), top = box.top + mark.offsetTop - ta.scrollTop, left = box.left + mark.offsetLeft - ta.scrollLeft;
+  const rect = { left, top, bottom: top + mark.offsetHeight };
+  m.remove();
+  return rect;
+}
+// Under the #word, or above it when the keyboard or the window edge leaves no room.
+function edCatsPlace() {
+  if (!ec) return;
+  const r = edCaretRect(), vv = window.visualViewport;
+  const vTop = vv ? vv.offsetTop : 0, vBottom = vv ? vv.offsetTop + vv.height : innerHeight;
+  const w = edCats.offsetWidth, ht = edCats.offsetHeight;
+  edCats.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  const above = r.bottom + 4 + ht > vBottom - 8 && r.top - 4 - ht >= vTop + 8;
+  edCats.style.top = (above ? r.top - 4 - ht : r.bottom + 4) + 'px';
+}
+function edCatsPick(i) {
+  const { ed, el, node, start, end, list, create } = ec;
+  edCatsClose();
+  const term = i < list.length ? list[i].term : addCategory(create);
+  if (!term) return;
+  ed.set({ theme: { term, seed: newThemeSeed() } });
+  // Take "#word" and one space next to it out of the text, through the
+  // editing commands so Undo (Ctrl/⌘+Z in the field) brings it back.
+  const v = node ? node.data : el.value;
+  let s = start, e = end;
+  if (/\s/.test(v[e] || '')) e++; else if (s > 0 && /\s/.test(v[s - 1])) s--;
+  if (node) {
+    const r = document.createRange();
+    r.setStart(node, s); r.setEnd(node, e);
+    const sel = getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+  } else el.setSelectionRange(s, e);
+  document.execCommand('delete');
+}
+// Keys while the list is open; true when the key was used.
+function edCatsKey(e) {
+  if (!ec || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const n = ec.list.length + (ec.create ? 1 : 0), down = e.key === 'ArrowDown';
+  if (down || e.key === 'ArrowUp') {
+    ec.i = ec.i < 0 ? (down ? 0 : n - 1) : (ec.i + (down ? 1 : n - 1)) % n;
+    edCatsMark();
+  } else if ((e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey) {
+    if (ec.i < 0) { edCatsClose(); return false; } // nothing highlighted: the key does its usual job
+    edCatsPick(ec.i);
+  } else if (e.key === 'Escape') edCatsClose();
+  else return false;
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}
+edCats.addEventListener('pointerdown', e => e.preventDefault()); // the focus stays in the note
+edCats.addEventListener('click', e => {
+  const li = e.target.closest('li');
+  if (li && ec) edCatsPick(+li.dataset.i);
+});
+addEventListener('resize', edCatsPlace);
+if (window.visualViewport) visualViewport.addEventListener('resize', edCatsPlace);
+for (const ed of [composer, modalEd]) {
+  ed.root.addEventListener('input', () => edCatsUpdate(ed)); // after the editor's own handler
+  ed.root.addEventListener('click', () => edCatsUpdate(ed));
+  ed.root.addEventListener('keyup', e => { if (/^(Arrow(Left|Right)|Home|End)$/.test(e.key)) edCatsUpdate(ed); });
+  ed.root.addEventListener('focusout', () => { if (ec && ec.ed === ed) edCatsClose(); });
+  ed.root.addEventListener('scroll', edCatsPlace, true);
+}
 search.addEventListener('blur', closeSearchCats);
 $('#clearSearch').addEventListener('click', () => { clearSearch(); search.focus(); });
 
@@ -4426,7 +4582,7 @@ document.addEventListener('click', e => {
   if (!sortMenu.hidden && !path.includes(sortMenu) && !path.includes(sortBtn)) closeSortMenu();
   if (!zoomMenu.hidden && !path.includes(zoomMenu) && !path.includes(zoomBtn)) closeZoomMenu();
   if (!remindMenu.hidden && !path.includes(remindMenu) && !path.some(el => el.dataset && el.dataset.a === 'remind')) closeRemindMenu();
-  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl)) composer.done(false);
+  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl) && !path.includes(edCats)) composer.done(false);
 });
 
 document.addEventListener('keydown', e => {
