@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub', shortLinks: 'mn.shortLinks', shortMap: 'mn.shortMap' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub', shortLinks: 'mn.shortLinks', shortMap: 'mn.shortMap', newsSeen: 'mn.newsSeen' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -2258,7 +2258,7 @@ function placeMenu(menu, btn) {
   menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
 }
 function openZoomMenu() {
-  closeSortMenu();
+  closeSortMenu(); closeNewsMenu();
   fillZoom();
   placeMenu(zoomMenu, zoomBtn);
 }
@@ -2284,7 +2284,7 @@ zoomBtn.addEventListener('click', () => {
 zoomBtnLabel();
 
 function openSortMenu() {
-  closeZoomMenu();
+  closeZoomMenu(); closeNewsMenu();
   for (const b of sortMenu.querySelectorAll('[data-sort]')) {
     b.classList.toggle('on', b.dataset.sort === sortBy);
     b.setAttribute('aria-checked', String(b.dataset.sort === sortBy));
@@ -2321,6 +2321,51 @@ sortMenu.addEventListener('click', e => {
 sortUiReady = true;
 sortBtnLabel();
 applyZoom();
+
+// "What's new": the sparkle button right of the app name (#newsBtn) opens
+// #newsMenu with the latest release on top and the ones before it
+// (WHATS_NEW in whatsnew.js, newest first, at most 5). A dot shows on the
+// button until this device has opened it since the newest entry
+// (mn.newsSeen = its version).
+const newsBtn = $('#newsBtn'), newsMenu = $('#newsMenu'), newsDot = $('.news-dot', newsBtn);
+const NEWS = typeof WHATS_NEW !== 'undefined' ? WHATS_NEW.slice(0, 5) : [];
+newsBtn.hidden = !NEWS.length;
+function newsDate(s) {
+  const d = new Date(s + 'T12:00:00');
+  return isNaN(d) ? s : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function newsMark() {
+  const unseen = NEWS.length > 0 && readLS(K.newsSeen, '') !== NEWS[0].v;
+  newsDot.hidden = !unseen;
+  newsBtn.setAttribute('aria-label', unseen ? "What's new (unread)" : "What's new");
+}
+function openNewsMenu() {
+  closeSortMenu(); closeZoomMenu();
+  newsMenu.replaceChildren(
+    h('h2', { class: 'news-head' }, "What's new"),
+    ...NEWS.map((n, i) => h('section', { class: 'news-item' + (i ? '' : ' latest') },
+      h('div', { class: 'news-meta' }, i ? '' : h('span', { class: 'news-badge' }, 'Latest'), `v${n.v} · ${newsDate(n.date)}`),
+      h('h3', null, n.title),
+      h('ul', null, ...n.lines.map(l => h('li', null, l))))),
+  );
+  newsMenu.hidden = false;
+  newsBtn.setAttribute('aria-expanded', 'true');
+  const r = newsBtn.getBoundingClientRect();
+  newsMenu.style.top = r.bottom + 6 + 'px';
+  newsMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - newsMenu.offsetWidth - 8)) + 'px';
+  newsMenu.scrollTop = 0;
+  newsMenu.focus({ preventScroll: true });
+  if (NEWS.length) writeLS(K.newsSeen, NEWS[0].v);
+  newsMark();
+}
+function closeNewsMenu() {
+  if (newsMenu.hidden) return;
+  newsMenu.hidden = true;
+  newsBtn.setAttribute('aria-expanded', 'false');
+  if (newsMenu.contains(document.activeElement)) newsBtn.focus();
+}
+newsBtn.addEventListener('click', () => (newsMenu.hidden ? openNewsMenu() : closeNewsMenu()));
+newsMark();
 
 // ---------------------------------------------------------------- select mode
 
@@ -2365,7 +2410,7 @@ function updateSelBar() {
 // Escape ends select mode wherever focus is. Capture phase: the composer
 // (focused on load on desktop) would otherwise swallow the key.
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !selected.size || !modal.hidden || !pal.hidden || !sortMenu.hidden || !zoomMenu.hidden || !remindMenu.hidden) return;
+  if (e.key !== 'Escape' || !selected.size || !modal.hidden || !pal.hidden || !sortMenu.hidden || !zoomMenu.hidden || !newsMenu.hidden || !remindMenu.hidden) return;
   e.preventDefault();
   e.stopPropagation();
   clearSel();
@@ -4698,9 +4743,10 @@ document.addEventListener('click', e => {
   if (!pal.hidden && !path.includes(pal) && !path.some(el => el.dataset && (el.dataset.a === 'color' || el.dataset.act === 'color'))) closePalette();
   if (!sortMenu.hidden && !path.includes(sortMenu) && !path.includes(sortBtn)) closeSortMenu();
   if (!zoomMenu.hidden && !path.includes(zoomMenu) && !path.includes(zoomBtn)) closeZoomMenu();
+  if (!newsMenu.hidden && !path.includes(newsMenu) && !path.includes(newsBtn)) closeNewsMenu();
   if (!remindMenu.hidden && !path.includes(remindMenu) && !path.some(el => el.dataset && el.dataset.a === 'remind')) closeRemindMenu();
   if (hu && !path.includes(headMenu) && !path.includes(hu.btn)) underClose();
-  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl) && !path.includes(edCats) && !path.includes(headMenu)) composer.done(false);
+  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl) && !path.includes(edCats) && !path.includes(headMenu) && !path.includes(newsMenu)) composer.done(false);
 });
 
 document.addEventListener('keydown', e => {
@@ -4708,6 +4754,7 @@ document.addEventListener('keydown', e => {
     if (!pal.hidden) return closePalette();
     if (!sortMenu.hidden) return closeSortMenu();
     if (!zoomMenu.hidden) return closeZoomMenu();
+    if (!newsMenu.hidden) return closeNewsMenu();
     if (!remindMenu.hidden) return closeRemindMenu();
     if (selected.size && modal.hidden) return clearSel();
     if (!modal.hidden) return closeModal();

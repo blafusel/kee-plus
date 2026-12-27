@@ -6,6 +6,17 @@ live in each browser's localStorage, so reverting code never touches notes.
 
 ## 2026-12-27
 
+- **"What's new" button.** A sparkle button right of the app name
+  (`#newsBtn`) opens a popup (`#newsMenu`) with the latest release on top
+  and the four before it, in plain words, from the new
+  `public/whatsnew.js` (`WHATS_NEW`, kept by hand, one entry per
+  user-facing release). A dot shows on the button until this device has
+  opened it since the newest entry (`mn.newsSeen`, per device). The
+  brand is 48px narrower on desktop to make room; on phones with the
+  bottom search bar the brand no longer stretches, so the button sits
+  next to it. Why: see what changed after an update without reading
+  the repo. Revert: the commit; `mn.newsSeen` left behind is harmless.
+
 - **Pick the heading new list items go under.** In a list with
   headings, the Heading button next to the new-item field becomes
   "Under: <heading> ▾" (`.li-under`). Its list (`headMenu`,

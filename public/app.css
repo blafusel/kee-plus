@@ -129,7 +129,7 @@ kbd { font: 600 11px/1 var(--font); padding: 2px 5px; border: 1px solid var(--bo
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 10px; width: calc(var(--side-w) - 56px); font-size: 20px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; user-select: none; }
+.brand { display: flex; align-items: center; gap: 10px; width: calc(var(--side-w) - 104px); font-size: 20px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; user-select: none; }
 .search {
   flex: 1; min-width: 0; max-width: 720px; height: 46px;
   display: flex; align-items: center; gap: 10px; padding: 0 4px 0 14px;
@@ -964,6 +964,23 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg);
 }
 .menu-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 8px; border-radius: 8px; font-size: 14px; text-align: left; }
+/* "What's new" (#newsBtn right of the app name, #newsMenu under it). */
+.news-btn { position: relative; flex: none; }
+.news-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.news-menu {
+  display: block; width: min(380px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow-y: auto;
+  padding: 6px 16px 12px; color: var(--text); outline: none;
+}
+.news-head { margin: 8px 0 4px; font-size: 16px; font-weight: 700; }
+.news-item { padding: 10px 0; border-top: 1px solid var(--border); }
+.news-item:first-of-type { border-top: 0; }
+.news-item h3 { margin: 2px 0 4px; font-size: 14px; font-weight: 600; }
+.news-item ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.news-item li + li { margin-top: 2px; }
+.news-item.latest h3 { font-size: 15px; }
+.news-item.latest ul { color: var(--text); }
+.news-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.news-badge { padding: 1px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .menu-item:hover { background: var(--hover); }
 .menu-item .ic { width: 18px; height: 18px; visibility: hidden; }
 .menu-item.on { font-weight: 600; }
@@ -1112,7 +1129,8 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   /* Search at the bottom (Settings, default on): above the bottom bar, and
      right above the keyboard while typing. iOS doesn't move fixed elements
      out of the keyboard's way, so it is placed from the visual viewport. */
-  html.search-bottom .brand { display: flex; flex: 1; min-width: 0; width: auto; padding-left: 4px; font-size: 18px; }
+  html.search-bottom .brand { display: flex; flex: 0 1 auto; min-width: 0; width: auto; padding-left: 4px; font-size: 18px; }
+  html.search-bottom .news-btn { margin-right: auto; } /* stays next to the name, top left */
   html.search-bottom .brand img { display: none; }
   html.search-bottom .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html.search-bottom .search {

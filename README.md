@@ -223,6 +223,9 @@ again skips what is already there, on any device.
   Over HTTPS a service worker keeps the app itself on the device, so the
   home-screen app also starts at once after iOS has closed it, and a new
   version installs in the background.  Changes sync between devices; the newest edit of a note wins.
+- What's new: the sparkle button next to the app name lists the latest
+  release and the four before it, in plain words. A dot on it marks a
+  release this device hasn't opened the list for yet.
 - Paste, drop or pick images and PDFs. Images are shrunk in the browser
   before upload. The Attachments view shows them all as a gallery. An image
   in a note opens full screen inside the app; with several, step through

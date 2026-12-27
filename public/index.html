@@ -22,6 +22,7 @@
   <script src="themes.js" defer></script>
   <script src="caticons.js" defer></script>
   <script src="import.js" defer></script>
+  <script src="whatsnew.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -60,6 +61,7 @@
       <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
       <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
       <symbol id="i-zoom" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
       <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
     </defs>
   </svg>
@@ -67,6 +69,7 @@
   <header class="topbar">
     <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu" title="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
     <div class="brand" id="brand" role="button" tabindex="0" title="Notes" aria-labelledby="viewTitle brandHint"><img src="icon.svg" alt="" width="28" height="28"><span id="viewTitle">Kee+</span><span id="brandHint" hidden>go to Notes</span></div>
+    <button class="icon-btn news-btn" id="newsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="What's new" title="What's new"><svg class="ic"><use href="#i-spark"/></svg><span class="news-dot" hidden></span></button>
     <label class="search">
       <svg class="ic"><use href="#i-search"/></svg>
       <span class="search-chip" id="searchChip" hidden><span class="nav-dot" id="searchChipDot"></span><span id="searchChipText"></span><button class="search-chip-x" id="searchChipX" type="button" aria-label="Search all notes" title="Search all notes"><svg class="ic"><use href="#i-x"/></svg></button></span>
@@ -166,6 +169,7 @@
   <div id="palette" class="palette" hidden></div>
   <div id="sortMenu" class="menu" role="menu" aria-label="Sort" hidden></div>
   <div id="zoomMenu" class="menu" role="dialog" aria-label="Zoom" hidden></div>
+  <div id="newsMenu" class="menu news-menu" role="dialog" aria-label="What's new" tabindex="-1" hidden></div>
   <div id="remindMenu" class="menu remind-menu" role="dialog" aria-label="Reminder" hidden></div>
   <div id="ver" class="ver" aria-hidden="true"></div>
   <div id="update" class="update" role="status" hidden><span>New version available</span><button id="updateBtn" type="button">Reload</button></div>
