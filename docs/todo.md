@@ -9,6 +9,11 @@
 - After every device has reloaded to v1.24.4 or later, check the server
   for new title-only copies of notes (the closed-editor bug): none should
   appear after 2026-12-13.
+- Check the `#word` category list in notes on the iPhone (v1.29.0): placed
+  above the keyboard, a tap picks, the `#word` leaves the rich text, and
+  autocorrect doesn't fight it. Also try it with Settings › General ›
+  Note editor › Markdown on desktop (the textarea caret position); only
+  rich text and the title were tested, in headless Chromium.
 - Noctalia launcher plugin (repo `kee-plus-noctalia`): set "Kee+ address"
   in Noctalia's settings, add a first real note with `/note test #…`
   (only tested under plain Lua against a scratch server), and check that
