@@ -79,8 +79,9 @@ List items and titles stay plain.
 
 **Can checklists have sections?**
 Yes. Type `# ` at the start of an item to make it a heading, such as
-*Fruit* or *Dairy* on a shopping list. Drag items by their handle to move
-them under another heading. Checked items collect at the bottom, and
+*Fruit* or *Dairy* on a shopping list. The "Under: …" button next to the
+new-item field chooses the heading that new items go under, or makes a new
+one. Drag items by their handle to move them under another heading. Checked items collect at the bottom, and
 **Clear** deletes them all at once.
 
 **I deleted something by mistake. Can I get it back?**

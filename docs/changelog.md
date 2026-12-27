@@ -4,6 +4,22 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-27
+
+- **Pick the heading new list items go under.** In a list with
+  headings, the Heading button next to the new-item field becomes
+  "Under: <heading> ▾" (`.li-under`). Its list (`headMenu`,
+  `underOpen()` after the `#word` list code) offers "No heading" (above
+  the first heading), each heading (the end of its group) and "New
+  heading" (one at the end, focused, which then becomes the target).
+  The choice is per editor (`Editor.under`), not saved, and goes back to
+  the end of the list when another note opens. Keyboard: Tab to the
+  button, Enter/Space opens, ↑/↓, Enter/Space/Tab picks and focuses the
+  new-item field, Esc closes the list before the note. A list without
+  headings keeps the plain Heading button. Why: adding items to the
+  right group without dragging them there afterwards. Revert: the
+  commit; notes are unchanged.
+
 ## 2026-12-26
 
 - **`#word` in a note picks its category.** Typing `#` and a few

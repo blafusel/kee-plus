@@ -747,8 +747,10 @@ function capFirst(t, e) {
 
 // The open #word category list in a note (see edCatsUpdate(), after the
 // search box code): {ed, el, node (rich text), start, end, word, raw, list,
-// create, i}. Declared here because Editor.close() reads it at startup.
-let ec = null;
+// create, i}. The open heading list of a list's add row (underOpen(), after
+// it): {ed, btn, opts, i}. Declared here because Editor.close() reads them at
+// startup.
+let ec = null, hu = null;
 
 class Editor {
   constructor(root, mode) {
@@ -790,10 +792,11 @@ class Editor {
   }
 
   // In a category view a new note starts with that category's theme.
-  start(kind = 'text') { this.id = null; this.draftKey = uid(); this.d = { ...blank(kind), ...draftLook() }; this.fill(); }
+  start(kind = 'text') { this.id = null; this.under = null; this.draftKey = uid(); this.d = { ...blank(kind), ...draftLook() }; this.fill(); }
 
   load(id) {
     const n = notes.get(id);
+    if (id !== this.id) this.under = null; // a sync's reload keeps the chosen heading
     this.id = id;
     this.d = copyArrays(n);
     this.fill();
@@ -960,6 +963,7 @@ class Editor {
   // Close: drop the note if it ended up empty, then reset.
   close() {
     if (ec && ec.ed === this) edCatsClose();
+    if (hu && hu.ed === this) underClose();
     if (this.id) {
       const n = notes.get(this.id);
       if (n && !n.deleted && !n.trashed && !hasContent(n)) removeNote(this.id);
@@ -1033,13 +1037,16 @@ class Editor {
       ...open.map(row),
       ro ? '' : h('div', { class: 'li li-add' }, icon('plus'),
         h('textarea', { class: 'li-addtext', rows: '1', placeholder: 'List item', 'aria-label': 'New list item', enterkeyhint: 'next' }),
-        listHeads ? h('button', { class: 'li-addhead', type: 'button', 'data-a': 'addhead', title: 'Add a heading to group the items below it (or type # at the start of an item)' }, icon('plus'), 'Heading') : null),
+        !listHeads ? null
+          : this.heads().length ? h('button', { class: 'li-addhead li-under', type: 'button', 'data-a': 'under', 'aria-haspopup': 'listbox', title: 'Where new items go: pick a heading, or add a new one' }, h('span'), icon('chev'))
+          : h('button', { class: 'li-addhead', type: 'button', 'data-a': 'addhead', title: 'Add a heading to group the items below it (or type # at the start of an item)' }, icon('plus'), 'Heading')),
       done.length ? h('div', { class: 'li-sep' },
         h('span', {}, `${done.length} checked item${done.length > 1 ? 's' : ''}`),
         ro ? null : h('button', { class: 'li-clear', type: 'button', 'data-a': 'cleardone', title: 'Delete the checked items (Undo brings them back)' }, 'Clear')) : '',
       ...doneRows(),
     );
     for (const ta of L.querySelectorAll('textarea')) autosize(ta);
+    this.markUnder();
     if (focusId) {
       const ta = focusId === 'add' ? $('.li-addtext', L) : $(`.li[data-id="${focusId}"] .li-text`, L);
       if (ta) {
@@ -1115,10 +1122,34 @@ class Editor {
     move(e);
   }
 
-  addItems(texts, afterId) {
+  // The add row's target heading (`under`, per editor, not saved): null = the
+  // end of the list (under the last heading, as before), '' = above the first
+  // heading, else a heading's id; new items go at the end of its group.
+  heads() { return this.d.items.filter(i => i.head && !i.done); }
+  underHead() {
+    const hs = this.heads();
+    if (this.under === '') return hs.length ? '' : null;
+    return hs.find(i => i.id === this.under) || hs[hs.length - 1] || null;
+  }
+  addIndex() {
+    const items = this.d.items, u = this.underHead();
+    if (u === '') return items.findIndex(i => i.head && !i.done);
+    if (!u || this.under == null) return -1;
+    const k = items.indexOf(u), next = items.findIndex((i, j) => j > k && i.head && !i.done);
+    return next; // -1: the last group, the end of the list
+  }
+  markUnder() {
+    const b = $('.li-under > span', this.list);
+    if (!b) return;
+    const u = this.underHead();
+    b.textContent = u === '' ? 'No heading' : (u && u.text.trim()) || 'Untitled heading';
+  }
+
+  addItems(texts, afterId, at = -1) {
     const fresh = texts.map(text => ({ id: uid(), text, done: false }));
-    const idx = afterId ? this.d.items.findIndex(i => i.id === afterId) : -1;
-    if (idx >= 0) this.d.items.splice(idx + 1, 0, ...fresh);
+    let idx = at;
+    if (afterId) { const k = this.d.items.findIndex(i => i.id === afterId); idx = k >= 0 ? k + 1 : -1; }
+    if (idx >= 0) this.d.items.splice(idx, 0, ...fresh);
     else this.d.items.push(...fresh);
     this.setItems();
     return fresh;
@@ -1164,12 +1195,12 @@ class Editor {
         this.setItems();
         return this.renderList(it.id, caret);
       }
-      if (it) { it.text = t.value; this.setItems(); }
+      if (it) { it.text = t.value; this.setItems(); if (it.head) this.markUnder(); }
       autosize(t);
     } else if (t.classList.contains('li-addtext') && t.value) {
       capFirst(t, e);
       const head = listHeads && /^# /.test(t.value);
-      const [it] = this.addItems([head ? t.value.slice(2) : t.value]);
+      const [it] = this.addItems([head ? t.value.slice(2) : t.value], null, head ? -1 : this.addIndex());
       if (head) { it.head = true; this.setItems(); }
       this.renderList(it.id);
     }
@@ -1178,6 +1209,7 @@ class Editor {
   onKey(e) {
     const t = e.target;
     if (edCatsKey(e)) return; // the #word category list (below the search box code)
+    if (underKey(e)) return; // the add row's heading list (after it)
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return this.done(true); }
     if (e.key === 'Escape') {
       e.preventDefault(); e.stopPropagation();
@@ -1369,9 +1401,11 @@ class Editor {
       case 'addhead': {
         const fresh = { id: uid(), text: '', done: false, head: true };
         this.d.items.push(fresh);
+        this.under = null; // new items follow it
         this.setItems();
         return this.renderList(fresh.id);
       }
+      case 'under': return hu && hu.ed === this ? underClose() : underOpen(this, btn);
       case 'cleardone': {
         // Checked items go, and so do the headings whose items were all
         // checked (hidden now; they would come back empty).
@@ -4413,6 +4447,89 @@ for (const ed of [composer, modalEd]) {
   ed.root.addEventListener('focusout', () => { if (ec && ec.ed === ed) edCatsClose(); });
   ed.root.addEventListener('scroll', edCatsPlace, true);
 }
+
+// The add row of a list with headings: "Under: <heading>" (.li-under) picks
+// where new items go (Editor.under, addIndex()): "No heading" (above the first
+// heading), a heading (the end of its group) or "New heading" (one at the end,
+// focused, like the Heading button). One list for both editors, placed under
+// the button (above it without room). The focus stays on the button: ↑/↓
+// move, Enter/Space/Tab or a click picks, Esc closes it before the note. A
+// pick puts the focus in the add field.
+const headMenu = h('ul', { class: 'search-cats ed-cats head-menu', role: 'listbox', 'aria-label': 'Add new items under' });
+headMenu.hidden = true;
+document.body.append(headMenu);
+function underOpen(ed, btn) {
+  if (ec) edCatsClose();
+  const hs = ed.heads(), cur = ed.underHead();
+  const opts = [{ v: '', label: 'No heading' }, ...hs.map(i => ({ v: i.id, label: i.text.trim() || 'Untitled heading' })), { v: 'new', label: 'New heading' }];
+  hu = { ed, btn, opts, i: Math.max(0, opts.findIndex(o => o.v === (cur === '' ? '' : cur && cur.id))) };
+  headMenu.replaceChildren(...opts.map((o, i) => h('li', { role: 'option', class: o.v === 'new' ? 'ed-cat-new' : '', dataset: { i } },
+    icon(o.v === 'new' ? 'plus' : 'tick'), h('span', null, o.label))));
+  headMenu.querySelectorAll('li').forEach((li, i) => li.classList.toggle('cur', i === hu.i && opts[i].v !== 'new'));
+  btn.setAttribute('aria-expanded', 'true');
+  headMenu.hidden = false;
+  underMark();
+  underPlace();
+}
+function underMark() {
+  headMenu.querySelectorAll('li').forEach((li, i) => {
+    li.classList.toggle('on', i === hu.i);
+    li.setAttribute('aria-selected', i === hu.i);
+    if (i === hu.i) li.scrollIntoView({ block: 'nearest' });
+  });
+}
+function underClose() {
+  if (hu && hu.btn.isConnected) hu.btn.setAttribute('aria-expanded', 'false');
+  hu = null; headMenu.hidden = true; headMenu.replaceChildren();
+}
+function underPlace() {
+  if (!hu) return;
+  if (!hu.btn.isConnected) return underClose();
+  const r = hu.btn.getBoundingClientRect(), vv = window.visualViewport;
+  const vTop = vv ? vv.offsetTop : 0, vBottom = vv ? vv.offsetTop + vv.height : innerHeight;
+  const w = headMenu.offsetWidth, ht = headMenu.offsetHeight;
+  headMenu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  const above = r.bottom + 4 + ht > vBottom - 8 && r.top - 4 - ht >= vTop + 8;
+  headMenu.style.top = (above ? r.top - 4 - ht : r.bottom + 4) + 'px';
+}
+function underPick(i) {
+  const { ed, opts } = hu, v = opts[i].v;
+  underClose();
+  if (v === 'new') {
+    const fresh = { id: uid(), text: '', done: false, head: true };
+    ed.d.items.push(fresh);
+    ed.under = fresh.id;
+    ed.setItems();
+    return ed.renderList(fresh.id);
+  }
+  ed.under = v;
+  ed.markUnder();
+  const add = $('.li-addtext', ed.list);
+  if (add) add.focus();
+}
+function underKey(e) {
+  if (!hu || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const n = hu.opts.length, down = e.key === 'ArrowDown';
+  if (down || e.key === 'ArrowUp') { hu.i = (hu.i + (down ? 1 : n - 1)) % n; underMark(); }
+  else if (e.key === 'Enter' || e.key === ' ' || (e.key === 'Tab' && !e.shiftKey)) underPick(hu.i);
+  else if (e.key === 'Escape') { const b = hu.btn; underClose(); b.focus(); }
+  else if (e.key === 'Tab') { underClose(); return false; }
+  else return false;
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}
+headMenu.addEventListener('pointerdown', e => e.preventDefault()); // the focus stays on the button
+headMenu.addEventListener('click', e => {
+  const li = e.target.closest('li');
+  if (li && hu) underPick(+li.dataset.i);
+});
+addEventListener('resize', underPlace);
+if (window.visualViewport) visualViewport.addEventListener('resize', underPlace);
+for (const ed of [composer, modalEd]) {
+  ed.root.addEventListener('focusout', e => { if (hu && hu.ed === ed && e.relatedTarget) underClose(); });
+  ed.root.addEventListener('scroll', underPlace, true);
+}
 search.addEventListener('blur', closeSearchCats);
 $('#clearSearch').addEventListener('click', () => { clearSearch(); search.focus(); });
 
@@ -4582,7 +4699,8 @@ document.addEventListener('click', e => {
   if (!sortMenu.hidden && !path.includes(sortMenu) && !path.includes(sortBtn)) closeSortMenu();
   if (!zoomMenu.hidden && !path.includes(zoomMenu) && !path.includes(zoomBtn)) closeZoomMenu();
   if (!remindMenu.hidden && !path.includes(remindMenu) && !path.some(el => el.dataset && el.dataset.a === 'remind')) closeRemindMenu();
-  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl) && !path.includes(edCats)) composer.done(false);
+  if (hu && !path.includes(headMenu) && !path.includes(hu.btn)) underClose();
+  if (composer.expanded && !path.includes(composer.root) && !path.includes(pal) && !path.includes(remindMenu) && !path.includes(viewer) && !path.includes(toastEl) && !path.includes(edCats) && !path.includes(headMenu)) composer.done(false);
 });
 
 document.addEventListener('keydown', e => {

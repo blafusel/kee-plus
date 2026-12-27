@@ -448,6 +448,11 @@ main {
 .li-addhead { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 13px; color: var(--muted); }
 .li-addhead:hover { background: var(--hover); color: var(--text); }
 .li-addhead .ic { width: 14px; height: 14px; }
+/* "Under: <heading>": where new items go (the add row's heading list). */
+.li-under { min-width: 0; max-width: 45%; }
+.li-under > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-under > span::before { content: 'Under: '; }
+.li-under[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 .c-items li.c-head { margin-top: 4px; font-weight: 600; }
 .c-items li.c-head:first-child { margin-top: 0; }
 .li-donehead { margin: 6px 0 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
@@ -1149,3 +1154,6 @@ html .search-cats.ed-cats {
   width: min(320px, calc(100vw - 16px)); max-height: min(280px, 45vh);
 }
 .ed-cats .ed-cat-new .ic { width: 18px; height: 18px; color: var(--muted); }
+.head-menu .ic { flex: none; width: 18px; height: 18px; }
+.head-menu li:not(.cur):not(.ed-cat-new) .ic { visibility: hidden; }
+.head-menu li.cur { font-weight: 600; }

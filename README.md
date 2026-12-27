@@ -170,7 +170,10 @@ note's toolbar.
 
 Lists can have headings that group the items below them, such as Fruit
 and Dairy on a shopping list: type `# ` at the start of an item, press
-Ctrl/⌘+Shift+1 on it, or use Heading under the list. Drag an item by its
+Ctrl/⌘+Shift+1 on it, or use Heading under the list. Once a list has
+headings, the "Under: …" button next to the new-item field picks where new
+items go: under one of the headings, above them all ("No heading") or under
+a new heading. It starts at the end of the list each time a note opens. Drag an item by its
 handle to move it under another heading; a heading's handle moves it with
 its items. Checked items collect at the bottom, still grouped under their
 headings, and go back under their heading when unchecked; a heading whose items are all checked
