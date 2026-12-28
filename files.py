@@ -10,7 +10,11 @@ Rules:
 - The client uploads first and adds the reference only after a 2xx, so a
   stored note never points at bytes the server does not have.
 - The type is decided from the file's first bytes, never from the name or
-  the client's Content-Type. Only JPEG, PNG, GIF, WebP and PDF are stored.
+  the client's Content-Type. Only JPEG, PNG, GIF, WebP and PDF are stored,
+  plus plain text: a name ending in .txt, .md or .markdown whose whole body
+  is UTF-8 without NUL bytes (text has no magic bytes, so the name picks
+  it and the bytes must prove it). Text is served as text/plain; charset=
+  utf-8, never as HTML.
 - A file is deleted once no live note has referenced it for GRACE_MS.
   The clock starts when the scan first sees it unreferenced. This long
   grace covers references lost to a sync conflict (last write wins).
@@ -22,6 +26,7 @@ Run `python3 files.py --scan` for one cleanup pass (tests, manual cleanup).
 Never import `server` from here: it would run server.py a second time.
 """
 
+import codecs
 import json
 import os
 import re
@@ -39,6 +44,7 @@ SCAN_EVERY = 3600  # also catches purges whose timer a restart dropped
 # PDFs download by default. Switch to "inline" (served with a sandbox CSP)
 # only after checking that Chrome and iOS Safari still render them.
 PDF_DISPOSITION = "attachment"
+TEXT_EXT = {".txt": "text/plain", ".md": "text/markdown", ".markdown": "text/markdown"}
 
 db = None
 lock = None
@@ -91,6 +97,11 @@ def sniff(head):
     if head.startswith(b"%PDF-"):
         return "application/pdf"
     return None
+
+
+def text_type(name):
+    """text/plain or text/markdown for a text file name, else None."""
+    return TEXT_EXT.get(os.path.splitext(name or "")[1].lower())
 
 
 def path_of(fid, variant):
@@ -162,6 +173,8 @@ def handle_put(handler, fid, variant):
 
     tmp = os.path.join(FILES_DIR, f"{fid}.{secrets.token_hex(4)}.tmp")
     ftype = None
+    text = text_type(name) if variant == "main" else None
+    utf8 = codecs.getincrementaldecoder("utf-8")() if text else None
     try:
         with open(tmp, "wb") as out:
             first = True
@@ -172,11 +185,21 @@ def handle_put(handler, fid, variant):
                 unread -= len(chunk)
                 if first:
                     first = False
-                    ftype = sniff(chunk)
+                    ftype = text or sniff(chunk)
                     if ftype is None or (variant == "thumb" and ftype != "image/jpeg"):
                         out.close()
                         os.unlink(tmp)
                         return reply(415, {"error": "type not allowed"}, "type")
+                if utf8:
+                    try:
+                        utf8.decode(chunk, final=unread == 0)
+                        ok = b"\0" not in chunk
+                    except UnicodeDecodeError:
+                        ok = False
+                    if not ok:
+                        out.close()
+                        os.unlink(tmp)
+                        return reply(415, {"error": "type not allowed"}, "not text")
                 out.write(chunk)
             if unread > 0:
                 out.close()
@@ -227,7 +250,11 @@ def handle_get(handler, fid, variant):
     with f:
         ctype = "image/jpeg" if variant == "thumb" else ftype
         disposition = PDF_DISPOSITION if ctype == "application/pdf" else "inline"
-        if ctype == "application/pdf":
+        if ctype.startswith("text/"):
+            # Markdown as text/plain too: browsers download text/markdown.
+            ctype = "text/plain; charset=utf-8"
+            csp = "default-src 'none'; sandbox"
+        elif ctype == "application/pdf":
             csp = "sandbox" if disposition == "inline" else "default-src 'none'; sandbox"
         else:
             csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"

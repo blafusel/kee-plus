@@ -24,8 +24,10 @@ const ATT = {
   MAX_FILE: 20 * 2 ** 20,  // hint only; the server's MYNOTES_MAX_FILE_MB decides
   MAX_PER_DROP: 10,
 };
-const ATT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
 const ATT_EXT = /\.(jpe?g|png|gif|webp|pdf|heic|heif)$/i;
+// Text files go by name (they have no magic bytes); the server stores them
+// only if the whole file is UTF-8. Same list as TEXT_EXT in files.py.
+const TEXT_EXT = /\.(txt|md|markdown)$/i;
 
 const pendingUploads = [];
 
@@ -43,6 +45,7 @@ function clipFiles(cd) {
 function fileKind(file) {
   const type = file.type || '';
   if (type === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
+  if (TEXT_EXT.test(file.name || '')) return 'text';
   if (type === 'image/gif') return 'gif';
   if (type.startsWith('image/') || ATT_EXT.test(file.name || '')) return 'image';
   return null;
@@ -96,6 +99,11 @@ async function prepareFile(file, pasted) {
     if (file.size > ATT.MAX_FILE) throw tooBig();
     return { blob: file, type: 'application/pdf', name: file.name || 'document.pdf', thumb: null };
   }
+  if (kind === 'text') {
+    if (file.size > ATT.MAX_FILE) throw tooBig();
+    if (!file.size) throw new Error('This file is empty');
+    return { blob: file, type: /\.txt$/i.test(file.name) ? 'text/plain' : 'text/markdown', name: file.name, thumb: null };
+  }
   if (kind === 'gif' && file.size > ATT.MAX_FILE) throw tooBig();
   let src;
   try { src = await decodeImage(file); } catch { throw new Error("Can't read this image"); }
@@ -142,7 +150,7 @@ async function putFile(id, blob, name, thumb) {
   if (res.ok) return;
   throw new Error({
     413: `File too large (max ${ATT.MAX_FILE / 2 ** 20} MB)`,
-    415: "This file type isn't supported",
+    415: TEXT_EXT.test(name) ? "Can't attach: this text file isn't UTF-8" : "This file type isn't supported",
     507: 'Storage on the NAS is full',
   }[res.status] || "Couldn't attach this file");
 }
@@ -165,7 +173,7 @@ async function attach(fileList, editor, pasted) {
   const target = { noteId: editor.id, draftKey: editor.draftKey };
   const jobs = list.map(file => ({
     key: uid(), target, file, name: file.name, type: file.type,
-    url: fileKind(file) && fileKind(file) !== 'pdf' ? URL.createObjectURL(file) : null,
+    url: ['image', 'gif'].includes(fileKind(file)) ? URL.createObjectURL(file) : null,
   }));
   pendingUploads.push(...jobs);
   refreshFileStrips();

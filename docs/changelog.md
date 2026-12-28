@@ -4,6 +4,20 @@ Newest first. Each entry: what changed, why, and how to revert it. "Revert"
 means `git revert <commit>` unless it says otherwise. Per-device settings
 live in each browser's localStorage, so reverting code never touches notes.
 
+## 2026-12-28
+
+- **Text files as attachments.** `.txt`, `.md` and `.markdown` files
+  can be attached like PDFs: a file tile in the editor, a link on the
+  card, a tile in Attachments, and a click opens them in a tab. Text has
+  no magic bytes, so the server (`files.py`, `TEXT_EXT`) goes by the
+  name and stores the file only if its whole body is UTF-8 without NUL
+  bytes (checked while streaming); anything else is 415, as before. Both
+  types are served as `text/plain; charset=utf-8` with
+  `default-src 'none'; sandbox`, so a file never renders as HTML. The
+  demo worker does the same. Why: keep notes, logs and READMEs with a
+  note. Revert: the commit; text files already stored stay on disk and
+  are served by the old code with their stored type.
+
 ## 2026-12-27
 
 - **"What's new" button.** A sparkle button right of the app name

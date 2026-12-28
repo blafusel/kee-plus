@@ -37,7 +37,7 @@ the system setting.
 | Grouping | – | By category and sub-category, foldable sections |
 | Formatting | Basic rich text (bold, italic, underline, headings) | Bold, italic, underline, strikethrough, two headings; rich-text or Markdown editor, keyboard shortcuts |
 | Card size | Grid or list | Zoom slider from small to large cards (1–3 columns on phones) |
-| Attachments | Images and drawings | Images and PDFs, an Attachments gallery, and a full-screen viewer that steps through a note's images |
+| Attachments | Images and drawings | Images, PDFs and text files (.txt, .md), an Attachments gallery, and a full-screen viewer that steps through a note's images |
 | Reminders | One-time, repeating and location reminders | One-time reminders with a push notification on every device that turned alerts on, and a Reminders view |
 | Quick capture | Click, type, click away | On desktop the composer has focus on load; Ctrl+Enter saves and starts the next note |
 | Keyboard | A few shortcuts | A key per category (1–9, 0, then letters), Alt+↑/↓ through categories, Ctrl+Z undoes any delete |
@@ -226,7 +226,8 @@ again skips what is already there, on any device.
 - What's new: the sparkle button next to the app name lists the latest
   release and the four before it, in plain words. A dot on it marks a
   release this device hasn't opened the list for yet.
-- Paste, drop or pick images and PDFs. Images are shrunk in the browser
+- Paste, drop or pick images, PDFs and text files (.txt, .md, UTF-8).
+  Images are shrunk in the browser
   before upload. The Attachments view shows them all as a gallery. An image
   in a note opens full screen inside the app; with several, step through
   them with the arrows, ←/→ or a swipe.
@@ -397,7 +398,7 @@ curl -X POST https://kee.example.ts.net/api/notes \
     attachment and its thumbnail; `GET` on the same paths serves them.
   - `GET /api/files` lists the metadata of every stored file.
 - Notes are stored in SQLite at `/data/notes.db` inside the container.
-- Attachments (images and PDFs) are stored as files in `/data/files/`,
+- Attachments (images, PDFs, .txt and .md files) are stored as files in `/data/files/`,
   with their metadata in the same SQLite database. `files.py` handles them.
   Images are shrunk to 2000 px on the long edge in the browser before
   upload and get a 480 px thumbnail; originals are not kept.

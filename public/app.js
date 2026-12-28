@@ -686,7 +686,7 @@ const EDITOR_HTML = `
     <button class="icon-btn" type="button" data-a="attach" aria-label="Attach file" title="Attach image or file"><svg class="ic"><use href="#i-clip"/></svg></button>
     <button class="icon-btn" type="button" data-a="quick-list" aria-label="New list" title="New list (L)"><svg class="ic"><use href="#i-check"/></svg></button>
   </div>
-  <input class="ed-fileinput" type="file" accept="image/*,application/pdf" multiple hidden>
+  <input class="ed-fileinput" type="file" accept="image/*,application/pdf,.txt,.md,.markdown,text/plain,text/markdown" multiple hidden>
   <div class="ed-fmt not-trash" role="toolbar" aria-label="Formatting">
     <button class="fmt-btn" type="button" data-f="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button>
     <button class="fmt-btn" type="button" data-f="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></button>
@@ -1356,7 +1356,7 @@ class Editor {
     if (!btn && tile && tile.dataset.fid) {
       const f = this.d.files.find(x => x.id === tile.dataset.fid);
       if (!f) return;
-      if (!isImage(f)) return open(fileUrl(f), '_blank', 'noopener'); // PDFs: a tab, as before
+      if (!isImage(f)) return open(fileUrl(f), '_blank', 'noopener'); // PDFs and text files: a tab
       const imgs = this.d.files.filter(isImage);
       openViewer(imgs, imgs.indexOf(f));
       return;

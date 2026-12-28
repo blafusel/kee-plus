@@ -5,7 +5,8 @@
 // made-up notes as the screenshots) and answers the same API as server.py:
 //   POST api/sync              {since, changes} -> {rev, v, notes}
 //   GET  api/notes?since=N     everything newer than N
-//   PUT  api/files/<id>[/thumb] upload (type sniffed from the first bytes)
+//   PUT  api/files/<id>[/thumb] upload (type sniffed from the first bytes;
+//        .txt/.md by name if UTF-8)
 //   GET  api/files/<id>[/thumb] the file
 // Conflicts are last-write-wins on updatedAt, and a rejected (older) change
 // gets the stored copy back, as on the real server.
@@ -115,7 +116,11 @@ async function handle(req, path) {
       if (req.headers.get('X-Mynotes') !== '1') return json({ error: 'forbidden' }, 403);
       const buf = new Uint8Array(await req.arrayBuffer());
       if (buf.length > MAX_FILE) return json({ error: 'too large' }, 413);
-      const type = sniff(buf);
+      // Text files: by name, and only if the whole body is UTF-8 without NULs (files.py).
+      const name = decodeURIComponent(req.headers.get('X-Filename') || '');
+      const text = !m[2] && /\.(txt|md|markdown)$/i.test(name);
+      let type = text ? 'text/plain; charset=utf-8' : sniff(buf);
+      if (text) { try { new TextDecoder('utf-8', { fatal: true }).decode(buf); if (buf.includes(0)) type = null; } catch { type = null; } }
       if (!type) return json({ error: 'unsupported type' }, 415);
       await cache.put(key, new Response(buf, { headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' } }));
       return json({ id: m[1], type, size: buf.length }, 201);

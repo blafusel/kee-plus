@@ -58,7 +58,7 @@ Category shortcut keys: `catKeys()` gives the sidebar categories, in sidebar ord
 **Attachments** (design: `docs/designs/file_attachments.md`).
 - Upload first, then add the reference (`attachTo`). A note never points at bytes the server doesn't have. Uploads find their note through `draftNotes` (draftKey -> note id), so closing the editor or Ctrl+Enter mid-upload doesn't split the note.
 - `hasContent` counts `files`, so image-only notes are real notes. Tombstones clear `files`, so the cleanup can free them.
-- The server decides the type from the first bytes (JPEG, PNG, GIF, WebP, PDF only) and serves files with `nosniff` and a sandbox CSP. Uploads need the `X-Mynotes: 1` header, which a page on another site can't send without a preflight the server never approves.
+- The server decides the type from the first bytes (JPEG, PNG, GIF, WebP, PDF only), except text: a name ending `.txt`, `.md` or `.markdown` (`TEXT_EXT` in `files.py` and `files.js`) whose whole body is UTF-8 without NUL bytes, stored as `text/plain`/`text/markdown` and always served as `text/plain; charset=utf-8` (never HTML). It serves files with `nosniff` and a sandbox CSP. Uploads need the `X-Mynotes: 1` header, which a page on another site can't send without a preflight the server never approves.
 - Cleanup counts from `unreferenced_since`, not upload time. Archived and trashed notes count as references. Run it on demand with `python3 files.py --scan`; set `MYNOTES_FILE_GRACE_DAYS=0` in tests.
 - Deleting forever frees files fast:
   - When a tombstone replaces a live note, `sync()` passes the old copy's file ids to `files.mark_purged`. That sets `purge_at = now + MYNOTES_PURGE_MINUTES` (default 10, which covers Undo) and arms a timer scan.

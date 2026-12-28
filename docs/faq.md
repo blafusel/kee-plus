@@ -95,15 +95,16 @@ There are no "are you sure?" dialogs.
 ## Images and files
 
 **What can I attach?**
-Images (JPEG, PNG, GIF, WebP) and PDFs. Paste, drop or pick them. Images
+Images (JPEG, PNG, GIF, WebP), PDFs and text files (.txt, .md,
+.markdown; they must be UTF-8). Paste, drop or pick them. Images
 are shrunk in the browser before upload. The Attachments view shows
 everything as a gallery.
 
 **How do I look through a note's images?**
 Click an image to open it full screen inside the app. Step through the
 note's images with the arrows, ←/→ or a swipe. On desktop, "Open
-original" opens the image in a tab for zooming or saving. PDFs open in a
-tab.
+original" opens the image in a tab for zooming or saving. PDFs and text
+files open in a tab; Markdown shows as plain text there.
 
 **Is there a size limit?**
 20 MB per file and 4 GB in total by default (`MYNOTES_MAX_FILE_MB`,

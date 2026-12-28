@@ -34,7 +34,7 @@ PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 10 * 1024 * 1024
 # Gzip: text files in public/ and JSON bodies above GZIP_MIN bytes, when the
 # client accepts it. A first sync of 1,600 notes is ~740 KB of JSON, about
-# a fifth of that gzipped. Files under /api/files are images and PDFs:
+# a fifth of that gzipped. Files under /api/files (images, PDFs, text):
 # never compressed.
 GZIP_TYPES = (".html", ".js", ".css", ".svg", ".webmanifest", ".json")
 GZIP_MIN = 1024

@@ -6,6 +6,13 @@
 // app.js. The version ties to the GitHub release tag (v<v>).
 const WHATS_NEW = [
   {
+    v: '1.32.0', date: '2026-12-28', title: 'Attach text files',
+    lines: [
+      'Notes can now hold .txt and .md files as well as images and PDFs.',
+      'Click one to read it in a new tab. Text files must be UTF-8.',
+    ],
+  },
+  {
     v: '1.31.0', date: '2026-12-27', title: 'What\'s new',
     lines: [
       'This list: the sparkle button next to the app name shows the latest changes to Kee+ and the four before them.',
@@ -30,12 +37,6 @@ const WHATS_NEW = [
     v: '1.28.0', date: '2026-12-19', title: 'Add notes from other apps',
     lines: [
       'Scripts and app launchers can now add notes, with a category and pinned, without opening Kee+.',
-    ],
-  },
-  {
-    v: '1.27.0', date: '2026-12-14', title: 'Short links in the note text',
-    lines: [
-      'Long links in notes are replaced by their short is.gd link; the original address is kept with the note.',
     ],
   },
 ];
