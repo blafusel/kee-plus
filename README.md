@@ -200,7 +200,8 @@ type the date or time for you; letters narrow it (`@to` finds `@today` and
 | `@link` | a link to another note |
 
 `@link` lists your notes; type a few words after it to find the one you
-want, and pick it. The note gets a link with that note's title (a pill in
+want, and pick it. The **@** and link buttons under a note do the same at
+the end of the note, without typing the @. The note gets a link with that note's title (a pill in
 the rich editor and on cards); a click or tap on it opens the linked note.
 The note window then shows tabs: the note the link came from first, then
 every note it links to, so you can switch between them; a note with links

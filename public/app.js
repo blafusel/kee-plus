@@ -708,6 +708,8 @@ const EDITOR_HTML = `
     <button class="icon-btn not-trash" type="button" data-a="attach" aria-label="Attach file" title="Attach image or file"><svg class="ic"><use href="#i-clip"/></svg></button>
     <button class="icon-btn not-trash" type="button" data-a="color" aria-label="Category" title="Category"><svg class="ic"><use href="#i-palette"/></svg></button>
     <button class="icon-btn not-trash ed-bell" type="button" data-a="remind" aria-label="Reminder" title="Reminder"><svg class="ic"><use href="#i-bell"/></svg></button>
+    <button class="icon-btn not-trash ed-at" type="button" data-a="at" aria-label="Insert a date or time (@)" title="Insert a date or time (@)"><span class="ed-at-glyph" aria-hidden="true">@</span></button>
+    <button class="icon-btn not-trash ed-at" type="button" data-a="atlink" aria-label="Link a note (@link)" title="Link a note (@link)"><svg class="ic"><use href="#i-link"/></svg></button>
     <button class="icon-btn not-trash needs-note" type="button" data-a="archive" aria-label="Archive" title="Archive"><svg class="ic"><use href="#i-archive"/></svg></button>
     <button class="icon-btn not-trash" type="button" data-a="trash" aria-label="Delete" title="Delete"><svg class="ic"><use href="#i-trash"/></svg></button>
     <button class="icon-btn trash-only" type="button" data-a="restore" aria-label="Restore" title="Restore"><svg class="ic"><use href="#i-restore"/></svg></button>
@@ -952,6 +954,36 @@ class Editor {
     if (!titleFirst) return this.focusMain();
     this.title.focus();
     this.title.setSelectionRange(this.title.value.length, this.title.value.length);
+  }
+
+  // The footer's @ and link buttons: as if "@" or "@link " were typed at the
+  // end of the note (on a new line when the last one has text; in a list, in
+  // the add field), so the @ list opens there (edCatsUpdate() from the input
+  // event). Synchronous in the tap, or iOS shows no keyboard.
+  atEnd(text) {
+    if (this.d.trashed) return;
+    if (this.mode === 'inline') this.expand();
+    if (this.d.kind === 'list') {
+      const add = $('.li-addtext', this.list);
+      if (!add) return;
+      add.focus();
+      add.setSelectionRange(add.value.length, add.value.length);
+      return void document.execCommand('insertText', false, (add.value && !/\s$/.test(add.value) ? ' ' : '') + text);
+    }
+    if (editMode === 'rich') {
+      const r = this.rich, last = r.lastElementChild, sel = getSelection(), range = document.createRange();
+      r.focus();
+      range.selectNodeContents(last && last.nodeName === 'DIV' ? last : r);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      if ((last && last.nodeName === 'DIV' ? last : r).textContent.trim()) document.execCommand('insertParagraph');
+      return void document.execCommand('insertText', false, text);
+    }
+    const ta = this.body, v = ta.value;
+    ta.focus();
+    ta.setSelectionRange(v.length, v.length);
+    document.execCommand('insertText', false, (v && !v.endsWith('\n') ? '\n' : '') + text);
   }
 
   focusMain(caret = 'end') {
@@ -1388,6 +1420,8 @@ class Editor {
       case 'pin': return this.set({ pinned: !d.pinned });
       case 'kind': return this.toggleKind();
       case 'attach': return this.fileInput.click(); // synchronous: iOS needs the tap
+      case 'at': return this.atEnd('@');
+      case 'atlink': return this.atEnd('@link ');
       case 'rmfile': {
         const fid = btn.closest('.ef').dataset.fid;
         const snap = id ? { ...notes.get(id) } : null;

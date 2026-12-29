@@ -358,6 +358,8 @@ main {
 .fmt-btn:active { background: var(--hover); }
 .ed-foot { display: flex; align-items: center; gap: 2px; padding: 2px 8px 8px; }
 .ed-foot .icon-btn { width: 36px; height: 36px; }
+.ed-at-glyph { font-size: 19px; font-weight: 600; line-height: 1; }
+html.no-at-cmds .ed-at { display: none; }
 .ed-theme {
   flex-shrink: 0; max-width: 40%; margin-left: 6px; padding: 2px 8px; border-radius: 10px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1120,6 +1122,9 @@ html:not(.cat-icons-on) .cat-tile .cat-ic { display: none; }
   .modal .ed-title { padding-right: 0 !important; }
   .modal .ed-foot { padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
   .modal .ed-foot .icon-btn { width: 44px; height: 44px; }
+  /* With the @ and link buttons there is no room for "Edited …" on a phone. */
+  html:not(.no-at-cmds) .modal .ed-foot .icon-btn { width: 42px; }
+  html:not(.no-at-cmds) .modal .ed-edited { display: none; }
   .modal .editor:not(.is-list):not(.trashed) .ed-fmt { display: flex; gap: 2px; padding: 2px 6px; overflow-x: auto; border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
   .modal .fmt-btn { min-width: 44px; height: 40px; }
   .modal .ed-close { display: none; }
