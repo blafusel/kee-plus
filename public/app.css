@@ -297,7 +297,7 @@ html:not(.nav-pins-on) .nav-pins { display: none; }
    with a divider on top. */
 .nav-hint { position: sticky; bottom: -8px; z-index: 1; padding-bottom: 12px; background: var(--bg); border-top: 1px solid var(--border); }
 .nav-hint-h { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.nav-hint-tabs { display: flex; gap: 14px; margin: 0 0 6px; }
+.nav-hint-tabs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; }
 .nav-hint-tabs .nav-hint-h { margin: 0; padding: 0 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-family: inherit; cursor: pointer; }
 .nav-hint-tabs .nav-hint-h:hover { color: var(--text); }
 .nav-hint-tabs .nav-hint-h[aria-selected=true] { color: var(--text); border-bottom-color: currentColor; }
@@ -1172,6 +1172,12 @@ html .search-cats.ed-cats {
   width: min(320px, calc(100vw - 16px)); max-height: min(280px, 45vh);
 }
 .ed-cats .ed-cat-new .ic { width: 18px; height: 18px; color: var(--muted); }
+/* @ commands: the name, then what it types (muted, right). */
+.ed-cats .at-cmd b { font-weight: 600; }
+.ed-cats .at-cmd > span:last-child { margin-left: auto; color: var(--muted); font-size: 14px; }
+.at-list { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.at-list dd { margin: 0; }
+html.no-at-cmds .at-tab, html.no-at-cmds .at-key, html.no-at-cmds .at-list { display: none; }
 .head-menu .ic { flex: none; width: 18px; height: 18px; }
 .head-menu li:not(.cur):not(.ed-cat-new) .ic { visibility: hidden; }
 .head-menu li.cur { font-weight: 600; }

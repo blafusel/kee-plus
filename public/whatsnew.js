@@ -6,6 +6,14 @@
 // app.js. The version ties to the GitHub release tag (v<v>).
 const WHATS_NEW = [
   {
+    v: '1.33.0', date: '2026-12-28', title: '@ commands for dates and times',
+    lines: [
+      'Type @ in a note for a list of commands: @today types today\u2019s date (12/28/2026), @now the time (03:45pm).',
+      'Also @datetime, @tomorrow, @yesterday, @day, @week, @month and @iso. Letters narrow the list; Tab, Enter or a tap picks.',
+      'The sidebar shortcuts list shows them too. Switch them off in Settings › General › "@ commands".',
+    ],
+  },
+  {
     v: '1.32.0', date: '2026-12-28', title: 'Attach text files',
     lines: [
       'Notes can now hold .txt and .md files as well as images and PDFs.',
@@ -31,12 +39,6 @@ const WHATS_NEW = [
     lines: [
       'Type # and a few letters in a note\'s title, text or list items to list matching categories; Tab, Enter or a click files the note there.',
       'With no match, the list offers to create the category.',
-    ],
-  },
-  {
-    v: '1.28.0', date: '2026-12-19', title: 'Add notes from other apps',
-    lines: [
-      'Scripts and app launchers can now add notes, with a category and pinned, without opening Kee+.',
     ],
   },
 ];

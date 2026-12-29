@@ -11,7 +11,7 @@
 
 // ---------------------------------------------------------------- store
 
-const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub', shortLinks: 'mn.shortLinks', shortMap: 'mn.shortMap', newsSeen: 'mn.newsSeen' };
+const K = { notes: 'mn.notes', rev: 'mn.rev', dirty: 'mn.dirty', view: 'mn.view', mini: 'mn.mini', sort: 'mn.sort', group: 'mn.group', collapsed: 'mn.collapsed', cardW: 'mn.cardW', cols: 'mn.cols', searchBottom: 'mn.searchBottom', catChip: 'mn.catChip', titleFirst: 'mn.titleFirst', navKeys: 'mn.navKeys', navShow: 'mn.navShow', setTab: 'mn.setTab', navOpen: 'mn.navOpen', toast: 'mn.toast', hideEmpty: 'mn.hideEmpty', catSort: 'mn.catSort', catGroup: 'mn.catGroup', textSize: 'mn.textSize', navSpace: 'mn.navSpace', altNav: 'mn.altNav', sideW: 'mn.sideW', navPins: 'mn.navPins', navHide: 'mn.navHide', editMode: 'mn.editMode', hintTab: 'mn.hintTab', pinSort: 'mn.pinSort', pinGroup: 'mn.pinGroup', groupSubs: 'mn.groupSubs', navTopPin: 'mn.navTopPin', listHeads: 'mn.listHeads', listCaps: 'mn.listCaps', pushSub: 'mn.pushSub', shortLinks: 'mn.shortLinks', shortMap: 'mn.shortMap', newsSeen: 'mn.newsSeen', atCmds: 'mn.atCmds' };
 const TRASH_DAYS = 7;
 const SETTINGS_ID = 'settings'; // one synced record, not a note: { kind: 'settings', categories }
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink', 'brown', 'gray'];
@@ -3046,6 +3046,7 @@ function showHintTab(id) {
   for (const b of document.querySelectorAll('.nav-hint-tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.hint === id));
   $('#hintKeys').hidden = id !== 'keys';
   $('#hintFmt').hidden = id !== 'fmt';
+  $('#hintAt').hidden = id !== 'at';
 }
 $('.nav-hint-tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-hint]');
@@ -3054,7 +3055,7 @@ $('.nav-hint-tabs').addEventListener('click', e => {
   showHintTab(b.dataset.hint);
 });
 renderHintFmt();
-showHintTab(readLS(K.hintTab, 'keys') === 'fmt' ? 'fmt' : 'keys');
+showHintTab(['fmt', 'at'].includes(readLS(K.hintTab, 'keys')) ? readLS(K.hintTab, 'keys') : 'keys');
 // New notes start in the title or the body. Per device, default title.
 let titleFirst = readLS(K.titleFirst, true) !== false;
 const titleFirstBox = h('input', { type: 'checkbox', class: 'set-check' });
@@ -3075,6 +3076,9 @@ listHeadsBox.addEventListener('change', () => {
 const listCapsBox = h('input', { type: 'checkbox', class: 'set-check' });
 listCapsBox.checked = listCaps;
 listCapsBox.addEventListener('change', () => { listCaps = listCapsBox.checked; writeLS(K.listCaps, listCaps); });
+// "@ commands" (the reminders' neighbour section below has the list itself).
+const atCmdsBox = h('input', { type: 'checkbox', class: 'set-check' });
+const atCmdsList = h('dl', { class: 'at-list' });
 const shortLinksBox = h('input', { type: 'checkbox', class: 'set-check' });
 shortLinksBox.checked = shortLinks;
 shortLinksBox.addEventListener('change', () => { shortLinks = shortLinksBox.checked; writeLS(K.shortLinks, shortLinks); shortChanged(); });
@@ -3430,6 +3434,9 @@ const settingsEl = h('section', { class: 'settings' }, setTabBar,
     h('span', null, h('b', null, 'Headings in lists'), h('span', { class: 'settings-hint' }, 'Group list items under headings: type # and a space at the start of an item, press Ctrl+Shift+1, or use Heading under the list. Drag the handles to move items between headings. Off: existing headings stay.'))),
   h('label', { class: 'set-row' }, listCapsBox,
     h('span', null, h('b', null, 'Capital first letter in list items'), h('span', { class: 'settings-hint' }, 'The first letter you type in a list item or heading becomes a capital. Pasted text and later edits stay as they are.'))),
+  h('div', { class: 'set-row' }, atCmdsBox,
+    h('span', null, h('label', { for: 'atCmdsBox' }, h('b', null, '@ commands')), h('span', { class: 'settings-hint' }, 'Type @ in a note, a list item or a title for a list of these; pick one with Tab, Enter or a tap and it types the text in place. Letters narrow the list: @to finds @today and @tomorrow. An @ inside a word, like an email address, is left alone.'),
+      atCmdsList)),
   h('label', { class: 'set-row' }, shortLinksBox,
     h('span', null, h('b', null, 'Shorten long links'), h('span', { class: 'settings-hint' }, `Links of ${SHORT_MIN} characters or more are replaced in your notes by a short is.gd link that opens the same page (the original is kept with the note). The Kee+ server sends each such link to is.gd once; links to your own network are never sent. Off: this device shortens nothing; links already shortened stay short.`))),
   h('div', { class: 'set-block' },
@@ -4366,8 +4373,10 @@ function catMatches(word) {
 const edCats = h('ul', { class: 'search-cats ed-cats', role: 'listbox', 'aria-label': 'Categories' });
 edCats.hidden = true;
 document.body.append(edCats);
-const HASH_RE = /(^|\s)#([^\s#]+)$/;
-function edHashToken(ed) {
+const HASH_RE = /(^|\s)#([^\s#]+)$/, HASH_TAIL = /^[^\s#]*/;
+// The "<mark>word" under the caret in a note field (re: the text before the
+// caret, tail: what follows the caret in the same word).
+function edHashToken(ed, re = HASH_RE, tail = HASH_TAIL) {
   const el = document.activeElement;
   if (!el || !ed.root.contains(el) || ed.d.trashed) return null;
   let v, at, node = null;
@@ -4380,12 +4389,13 @@ function edHashToken(ed) {
     v = el.value; at = el.selectionStart;
     if (at == null || at !== el.selectionEnd) return null;
   }
-  const m = HASH_RE.exec(v.slice(0, at));
+  const m = re.exec(v.slice(0, at));
   if (!m) return null;
-  const raw = m[2] + /^[^\s#]*/.exec(v.slice(at))[0];
+  const raw = m[2] + tail.exec(v.slice(at))[0];
   return { el, node, start: m.index + m[1].length, end: at + raw.length - m[2].length, raw, word: raw.toLowerCase() };
 }
 function edCatsUpdate(ed) {
+  if (atCmds && edAtUpdate(ed)) return;
   const t = edHashToken(ed);
   if (!t) { if (ec && ec.ed === ed) edCatsClose(); return; }
   const list = catMatches(t.word);
@@ -4393,7 +4403,7 @@ function edCatsUpdate(ed) {
   if (!list.length && !create) return edCatsClose();
   const keep = ec && ec.list[ec.i];
   const i = keep ? list.findIndex(c => c.term === keep.term) : -1;
-  ec = { ed, ...t, list, create, i: list.length ? Math.max(0, i) : -1 };
+  ec = { ed, ...t, mark: '#', list, create, i: list.length ? Math.max(0, i) : -1 };
   const rows = list.map((c, i) => h('li', { role: 'option', dataset: { i } },
     catMark(h('span', { class: 'nav-dot' }), c.term), h('span', null, catLabel(c.term))));
   if (create) rows.push(h('li', { role: 'option', class: 'ed-cat-new', dataset: { i: list.length } },
@@ -4426,7 +4436,7 @@ function edCaretRect() {
   Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', top: '0', left: '-9999px', borderStyle: 'solid' });
   m.textContent = ta.value.slice(0, ec.start);
   const mark = m.appendChild(document.createElement('span'));
-  mark.textContent = '#';
+  mark.textContent = ec.mark;
   document.body.append(m);
   const box = ta.getBoundingClientRect(), top = box.top + mark.offsetTop - ta.scrollTop, left = box.left + mark.offsetLeft - ta.scrollLeft;
   const rect = { left, top, bottom: top + mark.offsetHeight };
@@ -4444,6 +4454,7 @@ function edCatsPlace() {
   edCats.style.top = (above ? r.top - 4 - ht : r.bottom + 4) + 'px';
 }
 function edCatsPick(i) {
+  if (ec.at) return edAtPick(i);
   const { ed, el, node, start, end, list, create } = ec;
   edCatsClose();
   const term = i < list.length ? list[i].term : addCategory(create);
@@ -4492,6 +4503,83 @@ for (const ed of [composer, modalEd]) {
   ed.root.addEventListener('focusout', () => { if (ec && ec.ed === ed) edCatsClose(); });
   ed.root.addEventListener('scroll', edCatsPlace, true);
 }
+
+// "@word" commands in a note's title, text or list items (setting "@ commands",
+// mn.atCmds, per device, default on): "@" after a space or at the start lists
+// the commands in the same list as #word (edCats, ec.at), each with what it
+// types now; letters narrow it ("@to" -> @today, @tomorrow). ↑/↓ move, Tab/
+// Enter or a click puts the text in place of "@word" (with a space after it
+// unless one follows), through insertText so Undo takes it back. A bare "@"
+// highlights nothing, so Enter still starts a new line; after a letter the
+// first match is highlighted. "@" inside a word (an email address) never
+// counts, and an "@word" matching no command stays text.
+let atCmds = readLS(K.atCmds, true) !== false;
+const pad2 = n => String(n).padStart(2, '0');
+const atDate = d => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`;
+const atTime = d => `${pad2(d.getHours() % 12 || 12)}:${pad2(d.getMinutes())}${d.getHours() < 12 ? 'am' : 'pm'}`;
+const atDay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); // the Thursday of this week
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+// [name, what it types (Settings), the same short (sidebar), text now]
+const AT_CMDS = [
+  ['today', 'Today\u2019s date, mm/dd/yyyy', 'mm/dd/yyyy', () => atDate(new Date())],
+  ['now', 'The time, hh:mm am/pm', 'hh:mm am/pm', () => atTime(new Date())],
+  ['datetime', 'Date and time', 'Date and time', () => atDate(new Date()) + ' ' + atTime(new Date())],
+  ['tomorrow', 'Tomorrow\u2019s date', 'Tomorrow', () => atDate(atDay(1))],
+  ['yesterday', 'Yesterday\u2019s date', 'Yesterday', () => atDate(atDay(-1))],
+  ['day', 'Day of the week', 'Weekday', () => new Date().toLocaleDateString('en-US', { weekday: 'long' })],
+  ['week', 'Week number (ISO)', 'Week number', () => 'Week ' + isoWeek(new Date())],
+  ['month', 'Month and year', 'Month, year', () => new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })],
+  ['iso', 'Date as yyyy-mm-dd', 'yyyy-mm-dd', () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }],
+];
+const AT_RE = /(^|\s)@([a-z]*)$/i, AT_TAIL = /^[a-z]*/i;
+function edAtUpdate(ed) {
+  const t = edHashToken(ed, AT_RE, AT_TAIL);
+  const list = t ? AT_CMDS.filter(c => c[0].startsWith(t.word)) : [];
+  if (!list.length) { if (ec && ec.at) edCatsClose(); return false; }
+  const keep = ec && ec.at && ec.list[ec.i];
+  const i = keep ? list.indexOf(keep) : -1;
+  ec = { ed, ...t, mark: '@', at: true, list, create: null, i: i >= 0 ? i : t.word ? 0 : -1 };
+  edCats.replaceChildren(...list.map(([name, , , text], i) => h('li', { role: 'option', class: 'at-cmd', dataset: { i } },
+    h('b', null, '@' + name), h('span', null, text()))));
+  edCats.hidden = false;
+  edCatsMark();
+  edCatsPlace();
+  return true;
+}
+function edAtPick(i) {
+  const { el, node, start, end, list } = ec;
+  edCatsClose();
+  const v = node ? node.data : el.value;
+  const text = list[i][3]() + (/\s/.test(v[end] || '') ? '' : ' ');
+  if (node) {
+    const r = document.createRange();
+    r.setStart(node, start); r.setEnd(node, end);
+    const sel = getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+  } else el.setSelectionRange(start, end);
+  document.execCommand('insertText', false, text);
+}
+atCmdsBox.id = 'atCmdsBox';
+atCmdsBox.checked = atCmds;
+atCmdsList.append(...AT_CMDS.flatMap(([name, what]) => [h('dt', null, h('code', null, '@' + name)), h('dd', null, what)]));
+$('#hintAt').replaceChildren(
+  h('dl', null, AT_CMDS.flatMap(([name, , short]) => [h('dt', null, h('kbd', null, '@' + name)), h('dd', null, short)])),
+  h('p', null, 'Type @ in a note, then pick one. Off in Settings › General.'));
+function applyAtCmds() {
+  document.documentElement.classList.toggle('no-at-cmds', !atCmds);
+  if (!atCmds && !$('#hintAt').hidden) showHintTab('keys');
+}
+atCmdsBox.addEventListener('change', () => {
+  atCmds = atCmdsBox.checked;
+  writeLS(K.atCmds, atCmds);
+  if (!atCmds && ec && ec.at) edCatsClose();
+  applyAtCmds();
+});
+applyAtCmds();
 
 // The add row of a list with headings: "Under: <heading>" (.li-under) picks
 // where new items go (Editor.under, addIndex()): "No heading" (above the first

@@ -183,6 +183,24 @@ General › "Headings in lists" (on by default); existing headings stay.
 The first letter typed in a list item becomes a capital; switch it off
 with "Capital first letter in list items" in the same place.
 
+Type `@` in a note's title, text or a list item for a list of commands that
+type the date or time for you; letters narrow it (`@to` finds `@today` and
+`@tomorrow`), and Tab, Enter or a tap puts the text in place:
+
+| Command | Types |
+|---|---|
+| `@today` | today's date, `12/31/2026` |
+| `@now` | the time, `03:45pm` |
+| `@datetime` | both, `12/31/2026 03:45pm` |
+| `@tomorrow`, `@yesterday` | that day's date |
+| `@day` | the weekday, `Thursday` |
+| `@week` | the ISO week number, `Week 53` |
+| `@month` | `December 2026` |
+| `@iso` | `2026-12-31` |
+
+An `@` inside a word, like an email address, is left alone. Switch the
+commands off per device with "@ commands" in Settings › General.
+
 <p>
   <img src="docs/screenshots/editor-rich-desktop.png" width="49%" alt="A note in the rich-text editor">
   <img src="docs/screenshots/editor-markdown-desktop.png" width="49%" alt="The same note in the Markdown editor">
@@ -194,8 +212,8 @@ key (1–9 and 0 for the first ten main categories, then a letter from its
 name). Alt+↑/↓ steps through Notes, Pinned and every category. A goes back
 to all notes, C or N starts a note, L a list, / jumps to search, Shift+/ to
 "Find category", Esc closes (with no note open, it empties the search). The sidebar can show a shortcuts list with a
-second tab for the formatting keys of the editor you use (Settings ›
-General › Sidebar).
+second tab for the formatting keys of the editor you use and a third for
+the @ commands (Settings › General › Sidebar).
 
 <p>
   <img src="docs/screenshots/shortcuts-desktop.png" width="200" alt="Sidebar shortcuts list">
