@@ -892,6 +892,7 @@ class Editor {
   chrome() {
     const d = this.d;
     this.renderLinks();
+    if (this.mode === 'modal' && tabsReady && !modal.hidden) renderNoteTabs();
     this.root.dataset.color = d.color;
     paint(this.root, d.theme);
     this.root.classList.toggle('empty-draft', !this.id);
@@ -2738,8 +2739,10 @@ function showModal() {
   history.pushState({ editor: true }, '');
 }
 
-function openModal(id) {
+function openModal(id, group) {
+  tabGroup = group || noteGroup(id);
   modalEd.load(id);
+  renderNoteTabs();
   showModal();
   if (!mqPhone.matches && !modalEd.d.trashed) modalEd.focusMain();
 }
@@ -2773,6 +2776,8 @@ function finishModal() {
   closePalette();
   if (modal.contains(document.activeElement)) document.activeElement.blur();
   modalEd.close();
+  tabGroup = null;
+  renderNoteTabs();
   modal.hidden = true;
   document.documentElement.classList.remove('modal-open');
   render();
@@ -4215,15 +4220,81 @@ function openReminded(id) {
   if (n.deleted || isSettings(n)) return;
   if (modal.hidden) return openModal(id);
   if (modalEd.id === id) return;
-  closePalette();
-  closeRemindMenu();
-  if (modal.contains(document.activeElement)) document.activeElement.blur();
-  modalEd.close(); // an emptied draft is dropped, as on any close
-  modalEd.load(id);
-  modalEd.sizeAll();
-  if (!mqPhone.matches && !modalEd.d.trashed) modalEd.focusMain();
-  scheduleRender(0);
+  tabGroup = noteGroup(id);
+  swapModalTo(id);
 }
+// The open note window shows another note, with no new history entry.
+function swapModalTo(id) {
+  if (modalEd.id !== id) {
+    closePalette();
+    closeRemindMenu();
+    if (modal.contains(document.activeElement)) document.activeElement.blur();
+    modalEd.close(); // an emptied draft is dropped, as on any close
+    modalEd.load(id);
+    modalEd.sizeAll();
+    if (!mqPhone.matches && !modalEd.d.trashed) modalEd.focusMain();
+    scheduleRender(0);
+  }
+  renderNoteTabs();
+}
+
+// Linked notes as tabs in the note window (.note-tabs, after .ed-top): tab 1
+// is the source note, then every note it links to (@link, in text order),
+// then any other note opened from a link while the window is open. A note
+// with links shows its tabs whenever it opens; following a link (card, pill,
+// the link list) opens the window on that note with its source in tab 1. A
+// tab or link swaps the note in place (swapModalTo(), no history entry), so
+// Back still closes the window. The group ends with the window. Tabs follow
+// edits: a link added to the source adds a tab (renderNoteTabs() from
+// Editor.chrome()); deleted notes drop out; fewer than two: no tabs.
+let tabGroup = null; // {src, ids}
+const noteTabs = h('div', { class: 'note-tabs', role: 'tablist', 'aria-label': 'Note and linked notes' });
+noteTabs.hidden = true;
+$('.ed-top', modalEd.root).after(noteTabs);
+// Editor.chrome() runs from startup on, before this section: a var is
+// hoisted as undefined, so it reads false until here.
+var tabsReady = true;
+const liveNote = id => { const n = notes.get(id); return !!n && !n.deleted && !isSettings(n); };
+function linkedIds(id) {
+  const n = id === modalEd.id ? modalEd.d : notes.get(id), out = [];
+  if (!n) return out;
+  for (const t of [n.title, n.body, ...(n.items || []).map(i => i.text)])
+    for (const l of findLinks(t)) if (l.note && l.note !== id && !out.includes(l.note)) out.push(l.note);
+  return out;
+}
+function noteGroup(src, want) {
+  const ids = [src, ...linkedIds(src)];
+  if (want && !ids.includes(want)) ids.push(want);
+  return ids.filter(liveNote).length > 1 ? { src, ids } : null;
+}
+let tabsKey = '';
+function renderNoteTabs() {
+  let ids = [];
+  if (!tabGroup && !modal.hidden && modalEd.id) tabGroup = noteGroup(modalEd.id); // its first link
+  if (tabGroup) {
+    ids = [tabGroup.src, ...linkedIds(tabGroup.src)];
+    for (const id of tabGroup.ids) if (!ids.includes(id)) ids.push(id);
+    ids = ids.filter(id => liveNote(id) || id === modalEd.id);
+    tabGroup.ids = ids;
+  }
+  if (ids.length < 2) { tabsKey = ''; noteTabs.hidden = true; noteTabs.replaceChildren(); return; }
+  const label = id => noteTitle(id === modalEd.id ? modalEd.d : notes.get(id));
+  const key = ids.map(id => id + '\t' + label(id)).join('\n') + '\n' + modalEd.id;
+  noteTabs.hidden = false;
+  if (key === tabsKey) return;
+  tabsKey = key;
+  noteTabs.replaceChildren(...ids.map((id, i) => h('button', {
+    type: 'button', role: 'tab', class: 'note-tab' + (i ? ' is-linked' : ''), 'aria-selected': String(id === modalEd.id),
+    title: (i ? 'Linked note: ' : 'Source note: ') + label(id), dataset: { tab: id },
+  }, h('span', null, label(id)))));
+  const on = noteTabs.querySelector('[aria-selected=true]');
+  if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+noteTabs.addEventListener('pointerdown', e => { if (e.target.closest('.note-tab')) e.preventDefault(); }); // the focus stays in the note
+noteTabs.addEventListener('click', e => {
+  const b = e.target.closest('.note-tab');
+  if (b && liveNote(b.dataset.tab)) swapModalTo(b.dataset.tab);
+});
 
 // ---------------------------------------------------------------- chrome
 
@@ -4623,11 +4694,19 @@ function edLinkPick(i) {
 // A click on a note link (card, rich editor pill, a note's link list) opens
 // that note, in place of the open one. In select mode a card link toggles
 // the card (the board's handler).
-function openLinked(id) {
+// src: the note the link is in (a card's, the composer's); in the open
+// window, the window's group, which gains the note if it is new to it.
+function openLinked(id, src) {
   const n = notes.get(id);
   if (n && n.deleted) return toast('The linked note was deleted');
-  if (n) return openReminded(id);
-  syncNow().then(() => { if (notes.has(id) && !notes.get(id).deleted) openReminded(id); else toast('The linked note was deleted or isn\u2019t on this device yet'); });
+  if (!n) return void syncNow().then(() => { if (liveNote(id)) openLinked(id, src); else toast('The linked note was deleted or isn\u2019t on this device yet'); });
+  if (isSettings(n)) return;
+  if (!modal.hidden) {
+    if (!tabGroup) tabGroup = noteGroup(modalEd.id, id);
+    else if (!tabGroup.ids.includes(id)) tabGroup.ids.push(id);
+    return swapModalTo(id);
+  }
+  openModal(id, src && src !== id ? noteGroup(src, id) : null);
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-note]');
@@ -4635,7 +4714,8 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (a.closest('.card') && selected.size) return;
   e.stopPropagation();
-  openLinked(a.dataset.note);
+  const card = a.closest('.card');
+  openLinked(a.dataset.note, card ? card.dataset.id : composer.root.contains(a) ? composer.id : null);
 }, true);
 atCmdsBox.id = 'atCmdsBox';
 atCmdsBox.checked = atCmds;

@@ -10,6 +10,7 @@ const WHATS_NEW = [
     lines: [
       'Type @link in a note, then a few words: a list of matching notes opens. Pick one to put a link to it in the note.',
       'The link shows as a pill with the note\u2019s title; click or tap it to open that note.',
+      'The note window then has tabs: the note you came from first, then every note it links to.',
     ],
   },
   {
