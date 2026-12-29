@@ -6,6 +6,13 @@
 // app.js. The version ties to the GitHub release tag (v<v>).
 const WHATS_NEW = [
   {
+    v: '1.34.0', date: '2026-12-29', title: 'Link notes with @link',
+    lines: [
+      'Type @link in a note, then a few words: a list of matching notes opens. Pick one to put a link to it in the note.',
+      'The link shows as a pill with the note\u2019s title; click or tap it to open that note.',
+    ],
+  },
+  {
     v: '1.33.0', date: '2026-12-28', title: '@ commands for dates and times',
     lines: [
       'Type @ in a note for a list of commands: @today types today\u2019s date (12/28/2026), @now the time (03:45pm).',
@@ -32,13 +39,6 @@ const WHATS_NEW = [
     lines: [
       'In a checklist with headings, the "Under: …" button next to the new-item field picks the heading that new items go under.',
       'Pick "No heading" for the top of the list, or "New heading" to start a new group.',
-    ],
-  },
-  {
-    v: '1.29.0', date: '2026-12-26', title: 'File a note with #word',
-    lines: [
-      'Type # and a few letters in a note\'s title, text or list items to list matching categories; Tab, Enter or a click files the note there.',
-      'With no match, the list offers to create the category.',
     ],
   },
 ];

@@ -539,10 +539,16 @@ function autosize(ta) {
 // Links: http(s):// URLs (any host, so LAN names like http://nas:5000 work)
 // and www.<name>.<tld>. Trailing punctuation is dropped, except a ")" that
 // closes a "(" inside the URL (Wikipedia). Only what parses as a URL counts.
+// Links to other notes, [Title](#note=<id>) (@link), come back too, with
+// {note: id, label}; a URL inside one is part of it.
 const URL_RE = /(?<![\w@.\/])(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+const NOTE_LINK_RE = /\[([^\]\n]*)\]\(#note=([\w-]+)\)/g;
 function findLinks(text) {
-  const out = [];
+  const nl = [...String(text || '').matchAll(NOTE_LINK_RE)].map(m =>
+    ({ index: m.index, text: m[0], href: '#note=' + m[2], note: m[2], label: m[1].trim() || 'Note' }));
+  const out = [...nl];
   for (const m of String(text || '').matchAll(URL_RE)) {
+    if (nl.some(l => m.index >= l.index && m.index < l.index + l.text.length)) continue;
     let u = m[0];
     while (u && (/[.,:;!?'"\]}*]$/.test(u) || (u.endsWith(')') && u.split('(').length < u.split(')').length))) u = u.slice(0, -1);
     const www = /^www\./i.test(u);
@@ -552,7 +558,7 @@ function findLinks(text) {
     if (www && !/^www\.[^.]+(\.[^.]+)*\.[a-z]{2,}$/i.test(url.hostname)) continue;
     out.push({ index: m.index, text: u, href: url.href });
   }
-  return out;
+  return nl.length ? out.sort((a, b) => a.index - b.index) : out;
 }
 // Short links (per device, mn.shortLinks, default on): a link of SHORT_MIN
 // characters or more is replaced in the note text by its is.gd short link
@@ -615,7 +621,7 @@ function shortenText(t, orig) {
   if (!t || t.length < SHORT_MIN) return t;
   let out = '', last = 0;
   for (const l of findLinks(t)) {
-    const s = shortFor(l.href);
+    const s = !l.note && shortFor(l.href);
     if (!s) continue;
     out += t.slice(last, l.index) + s;
     last = l.index + l.text.length;
@@ -643,9 +649,10 @@ function linkify(text) {
   let last = 0;
   for (const l of findLinks(text)) {
     if (l.index > last) out.push(text.slice(last, l.index));
+    last = l.index + l.text.length;
+    if (l.note) { out.push(noteLinkEl(l.note, l.label, true)); continue; }
     const short = linkLabel(l);
     out.push(h('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer', title: short ? l.href : null }, short || l.text));
-    last = l.index + l.text.length;
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
@@ -866,12 +873,14 @@ class Editor {
   renderLinks() {
     const d = this.d, seen = new Set(), links = [];
     for (const t of [d.title, d.kind === 'list' ? '' : d.body, ...(d.kind === 'list' ? d.items.map(i => i.text) : [])]) {
-      for (const l of findLinks(t)) if (!seen.has(l.href)) { seen.add(l.href); links.push(l); }
+      // A note link in the rich text is already a pill there.
+      for (const l of findLinks(t)) if (!seen.has(l.href) && !(l.note && t === d.body && d.kind !== 'list' && editMode === 'rich')) { seen.add(l.href); links.push(l); }
     }
-    const key = links.map(l => l.href).join('\n') + '\n' + shortVer + shortLinks;
+    const key = links.map(l => l.href).join('\n') + '\n' + shortVer + shortLinks + editMode;
     if (key === this.linksKey) return;
     this.linksKey = key;
     this.links.replaceChildren(...links.map(l => {
+      if (l.note) return h('a', { class: 'ed-link', href: l.href, title: 'Open the linked note', dataset: { note: l.note } }, icon('text'), h('span', null, l.label));
       const label = linkLabel(l) || l.text.replace(/^https?:\/\//i, '').replace(/\/$/, '');
       return h('a', { class: 'ed-link', href: l.href, target: '_blank', rel: 'noopener noreferrer', title: l.href },
         icon('link'), h('span', null, label));
@@ -4395,7 +4404,7 @@ function edHashToken(ed, re = HASH_RE, tail = HASH_TAIL) {
   return { el, node, start: m.index + m[1].length, end: at + raw.length - m[2].length, raw, word: raw.toLowerCase() };
 }
 function edCatsUpdate(ed) {
-  if (atCmds && edAtUpdate(ed)) return;
+  if (atCmds && (edLinkUpdate(ed) || edAtUpdate(ed))) return;
   const t = edHashToken(ed);
   if (!t) { if (ec && ec.ed === ed) edCatsClose(); return; }
   const list = catMatches(t.word);
@@ -4454,6 +4463,7 @@ function edCatsPlace() {
   edCats.style.top = (above ? r.top - 4 - ht : r.bottom + 4) + 'px';
 }
 function edCatsPick(i) {
+  if (ec.link) return edLinkPick(i);
   if (ec.at) return edAtPick(i);
   const { ed, el, node, start, end, list, create } = ec;
   edCatsClose();
@@ -4533,6 +4543,7 @@ const AT_CMDS = [
   ['day', 'Day of the week', 'Weekday', () => new Date().toLocaleDateString('en-US', { weekday: 'long' })],
   ['week', 'Week number (ISO)', 'Week number', () => 'Week ' + isoWeek(new Date())],
   ['month', 'Month and year', 'Month, year', () => new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })],
+  ['link', 'A link to another note: type a few words after @link to find it', 'Link a note', () => 'Link to a note\u2026'],
   ['iso', 'Date as yyyy-mm-dd', 'yyyy-mm-dd', () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }],
 ];
 const AT_RE = /(^|\s)@([a-z]*)$/i, AT_TAIL = /^[a-z]*/i;
@@ -4550,19 +4561,82 @@ function edAtUpdate(ed) {
   edCatsPlace();
   return true;
 }
-function edAtPick(i) {
-  const { el, node, start, end, list } = ec;
-  edCatsClose();
-  const v = node ? node.data : el.value;
-  const text = list[i][3]() + (/\s/.test(v[end] || '') ? '' : ' ');
+// Select ec's "@word" (start..end) in its field, for the edit that replaces it.
+function edSelectToken({ el, node, start, end }) {
   if (node) {
     const r = document.createRange();
     r.setStart(node, start); r.setEnd(node, end);
     const sel = getSelection();
     sel.removeAllRanges(); sel.addRange(r);
   } else el.setSelectionRange(start, end);
-  document.execCommand('insertText', false, text);
 }
+function edAtPick(i) {
+  const t = ec, v = t.node ? t.node.data : t.el.value;
+  edCatsClose();
+  edSelectToken(t);
+  // @link: "@link " opens the note list (edLinkUpdate) through the input event.
+  if (t.list[i][0] === 'link') return document.execCommand('insertText', false, '@link ');
+  document.execCommand('insertText', false, t.list[i][3]() + (/\s/.test(v[t.end] || '') ? '' : ' '));
+}
+
+// "@link words" lists the notes whose text or category has the words (all
+// notes outside Trash, newest edit first, at most 8; none: recent ones) in
+// the same list, the first highlighted. A pick replaces "@link words" with
+// [Title](#note=<id>): a pill in the rich editor (insertHTML, Undo works),
+// the Markdown in the other fields, an <a> on cards; the note's link list
+// under the text shows it too. The title is copied at the time of the link.
+// Off with the other @ commands.
+const LINK_RE = /(^|\s)@link ([^\n@[\]()]{0,60})$/i, LINK_TAIL = /^[^\s@[\]()]*/;
+function linkCands(ed, q) {
+  q = q.trim().toLowerCase();
+  const out = [];
+  for (const n of notes.values()) {
+    if (n.deleted || n.trashed || isSettings(n) || n.id === ed.id || (q && !matches(n, q))) continue;
+    out.push(n);
+  }
+  out.sort((a, b) => (b.editedAt || b.updatedAt) - (a.editedAt || a.updatedAt));
+  return out.slice(0, 8);
+}
+function edLinkUpdate(ed) {
+  const t = edHashToken(ed, LINK_RE, LINK_TAIL);
+  const list = t ? linkCands(ed, t.raw) : [];
+  if (!list.length) { if (ec && ec.link) edCatsClose(); return false; }
+  const keep = ec && ec.link && ec.list[ec.i];
+  const i = keep ? list.indexOf(keep) : -1;
+  ec = { ed, ...t, mark: '@', at: true, link: true, list, create: null, i: Math.max(0, i) };
+  edCats.replaceChildren(...list.map((n, i) => h('li', { role: 'option', class: 'at-cmd at-note', dataset: { i } },
+    icon(n.kind === 'list' ? 'check' : 'text'), h('b', null, noteTitle(n)), h('span', null, n.theme ? catLabel(n.theme.term) : ''))));
+  edCats.hidden = false;
+  edCatsMark();
+  edCatsPlace();
+  return true;
+}
+function linkLabelFor(n) { return noteTitle(n).replace(/[[\]\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Note'; }
+function edLinkPick(i) {
+  const t = ec, n = t.list[i], label = linkLabelFor(n);
+  const v = t.node ? t.node.data : t.el.value, space = !/\s/.test(v[t.end] || '');
+  edCatsClose();
+  edSelectToken(t);
+  if (t.node) document.execCommand('insertHTML', false, noteLinkEl(n.id, label, false).outerHTML + (space ? '\u00a0' : ''));
+  else document.execCommand('insertText', false, `[${label}](#note=${n.id})` + (space ? ' ' : ''));
+}
+// A click on a note link (card, rich editor pill, a note's link list) opens
+// that note, in place of the open one. In select mode a card link toggles
+// the card (the board's handler).
+function openLinked(id) {
+  const n = notes.get(id);
+  if (n && n.deleted) return toast('The linked note was deleted');
+  if (n) return openReminded(id);
+  syncNow().then(() => { if (notes.has(id) && !notes.get(id).deleted) openReminded(id); else toast('The linked note was deleted or isn\u2019t on this device yet'); });
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-note]');
+  if (!a || !a.matches('a.note-link, .md-note, .ed-link')) return;
+  e.preventDefault();
+  if (a.closest('.card') && selected.size) return;
+  e.stopPropagation();
+  openLinked(a.dataset.note);
+}, true);
 atCmdsBox.id = 'atCmdsBox';
 atCmdsBox.checked = atCmds;
 atCmdsList.append(...AT_CMDS.flatMap(([name, what]) => [h('dt', null, h('code', null, '@' + name)), h('dd', null, what)]));

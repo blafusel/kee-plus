@@ -4,6 +4,7 @@
 // whichever editor wrote it, so sync, search and old clients see text:
 //   **bold**   _italic_ (also *italic*)   ++underline++   ~~strikethrough~~
 //   "# " / "## " at the start of a line: heading 1 / 2
+//   [Title](#note=<id>): a link to another note (findLinks(), @link)
 // A backslash keeps a marker character literal (\*, \_, \~, \+, \#, \\).
 // Marks never cross a line. The Markdown editor shows the marks; the rich
 // editor (contenteditable) shows the formatting and writes the same text.
@@ -54,7 +55,11 @@ function mdInline(s) {
   const push = () => { if (buf) out.push({ t: 'text', v: buf }); buf = ''; };
   while (i < s.length) {
     const link = links.find(l => l.index === i);
-    if (link) { buf += link.text; i += link.text.length; continue; } // marks inside a URL stay text
+    if (link) { // marks inside a URL or a note link stay text
+      if (link.note) { push(); out.push({ t: 'note', id: link.note, v: link.label }); } else buf += link.text;
+      i += link.text.length;
+      continue;
+    }
     if (s[i] === '\\' && MD_ESC.test(s[i + 1] || '')) { buf += s[i + 1]; i += 2; continue; }
     const m = mdOpenAt(s, i, links);
     if (m) {
@@ -76,9 +81,20 @@ function mdLines(text) {
   });
 }
 
+// A link to another note: an <a> on cards (links), else the rich editor's
+// pill, which can't be edited inside and writes back its Markdown (data-md).
+// A click on either opens the note (app.js, openLinked()).
+function noteLinkEl(id, label, links) {
+  const md = `[${label}](#note=${id})`;
+  return links
+    ? h('a', { class: 'note-link', href: '#note=' + id, title: 'Open the linked note', dataset: { note: id } }, label)
+    : h('span', { class: 'note-link md-note', contenteditable: 'false', title: 'Open the linked note', dataset: { note: id, md } }, label);
+}
+
 function mdTokensToNodes(tokens, links) {
   return tokens.flatMap(tk => tk.t === 'text'
     ? (links ? linkify(tk.v) : [tk.v])
+    : tk.t === 'note' ? [noteLinkEl(tk.id, tk.v, links)]
     : [h(FMT[tk.t].tag.toLowerCase(), { class: 'md-' + tk.t }, mdTokensToNodes(tk.kids, links))]);
 }
 
@@ -95,7 +111,7 @@ function mdNodes(text) {
 
 // Text without marks (sort labels).
 function mdPlain(text) {
-  const flat = tokens => tokens.map(tk => (tk.t === 'text' ? tk.v : flat(tk.kids))).join('');
+  const flat = tokens => tokens.map(tk => (tk.t === 'text' || tk.t === 'note' ? tk.v : flat(tk.kids))).join('');
   return mdLines(text).map(ln => flat(ln.kids)).join('\n');
 }
 
@@ -153,6 +169,7 @@ function richToMd(root) {
     for (const n of node.childNodes) {
       if (n.nodeType === 3) s += mdEscape(n.data);
       else if (n.nodeName === 'BR') s += '\n';
+      else if (n.nodeType === 1 && n.dataset.md) s += n.dataset.md; // a note link pill
       else if (n.nodeType === 1 && RICH_BLOCK.test(n.nodeName)) s += '\n' + inline(n) + '\n';
       else if (n.nodeType === 1) {
         let inner = inline(n);

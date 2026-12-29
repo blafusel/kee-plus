@@ -1174,6 +1174,13 @@ html .search-cats.ed-cats {
 .ed-cats .ed-cat-new .ic { width: 18px; height: 18px; color: var(--muted); }
 /* @ commands: the name, then what it types (muted, right). */
 .ed-cats .at-cmd b { font-weight: 600; }
+.ed-cats .at-note .ic { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ed-cats .at-note b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-cats .at-note > span:last-child { flex: none; max-width: 40%; }
+/* A link to another note (@link): a pill on cards and in the rich editor. */
+.note-link { padding: 0 5px; border-radius: 5px; background: var(--accent-soft); color: inherit; text-decoration: none; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.note-link::before { content: '\2197\00a0'; opacity: .6; }
+.note-link:hover { text-decoration: underline; }
 .ed-cats .at-cmd > span:last-child { margin-left: auto; color: var(--muted); font-size: 14px; }
 .at-list { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .at-list dd { margin: 0; }

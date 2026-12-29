@@ -197,6 +197,11 @@ type the date or time for you; letters narrow it (`@to` finds `@today` and
 | `@week` | the ISO week number, `Week 53` |
 | `@month` | `December 2026` |
 | `@iso` | `2026-12-31` |
+| `@link` | a link to another note |
+
+`@link` lists your notes; type a few words after it to find the one you
+want, and pick it. The note gets a link with that note's title (a pill in
+the rich editor and on cards); a click or tap on it opens the linked note.
 
 An `@` inside a word, like an email address, is left alone. Switch the
 commands off per device with "@ commands" in Settings › General.
